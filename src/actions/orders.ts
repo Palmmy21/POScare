@@ -1,0 +1,135 @@
+"use server";
+import { query, rpc } from "@/lib/db";
+import { requireStore } from "@/lib/auth";
+import { rpcErrorMessage } from "@/lib/utils";
+import type { Order, OrderStatus, PaymentMethod, PublicOrder } from "@/lib/types";
+
+type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
+const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: rpcErrorMessage(e as Error) });
+
+export interface ItemInput {
+  product_id: string;
+  quantity: number;
+  modifier_ids: string[];
+  note?: string;
+}
+
+/* ------------------------------ customer (public) ------------------------------ */
+
+export async function placeCustomerOrder(input: {
+  slug: string;
+  items: ItemInput[];
+  payment_method: PaymentMethod;
+  table_label?: string;
+  note?: string;
+}): Promise<Result<{ id: string; order_number: string; total_amount: number }>> {
+  try {
+    const data = await rpc<{ id: string; order_number: string; total_amount: number }>("create_order", {
+      p_store_slug: input.slug,
+      p_items: input.items,
+      p_payment_method: input.payment_method,
+      p_table_label: input.table_label ?? null,
+      p_customer_note: input.note ?? null,
+    });
+    return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function getPublicOrder(id: string): Promise<PublicOrder | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return rpc<PublicOrder | null>("get_order_public", { p_order_id: id });
+}
+
+/* ------------------------------ staff ------------------------------ */
+
+export async function posCreateOrder(input: {
+  items: ItemInput[];
+  payment_method: PaymentMethod;
+  cash_received?: number | null;
+  table_label?: string;
+  note?: string;
+}): Promise<Result<{ id: string; order_number: string; total_amount: number; change_amount: number | null }>> {
+  const { store, userId } = await requireStore();
+  try {
+    const data = await rpc<{ id: string; order_number: string; total_amount: number; change_amount: number | null }>("create_order", {
+      p_store_slug: store.slug,
+      p_items: input.items,
+      p_user_id: userId,
+      p_source: "POS",
+      p_payment_method: input.payment_method,
+      p_paid: true,
+      p_cash_received: input.cash_received ?? null,
+      p_table_label: input.table_label ?? null,
+      p_customer_note: input.note ?? null,
+    });
+    return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function confirmPayment(orderId: string, method: PaymentMethod, cashReceived?: number | null): Promise<Result<{ change_amount: number | null }>> {
+  const { userId } = await requireStore();
+  try {
+    const data = await rpc<{ change_amount: number | null }>("confirm_payment", {
+      p_user_id: userId,
+      p_order_id: orderId,
+      p_method: method,
+      p_cash_received: cashReceived ?? null,
+    });
+    return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setOrderStatus(orderId: string, status: OrderStatus): Promise<Result> {
+  const { userId } = await requireStore();
+  try {
+    await rpc("set_order_status", { p_user_id: userId, p_order_id: orderId, p_status: status });
+    return { ok: true, data: null };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function voidOrder(orderId: string, reason: string): Promise<Result<{ stock_restored: boolean }>> {
+  const { userId } = await requireStore();
+  try {
+    const data = await rpc<{ stock_restored: boolean }>("void_order", { p_user_id: userId, p_order_id: orderId, p_reason: reason });
+    return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const ORDER_COLS = `o.id, o.store_id, o.order_number, o.business_date::text, o.source, o.payment_method, o.status,
+  o.total_amount::float8, o.total_cost::float8, o.cash_received::float8, o.change_amount::float8, o.table_label,
+  o.customer_note, o.void_reason, o.stock_restored, o.paid_at, o.created_at,
+  coalesce((select json_agg(json_build_object('id', i.id, 'product_name', i.product_name, 'quantity', i.quantity,
+            'unit_price', i.unit_price::float8, 'modifiers', i.modifiers, 'note', i.note) order by i.id)
+            from order_items i where i.order_id = o.id), '[]') as order_items`;
+
+/** Unified queue: everything still open + today's finished/cancelled bills. Polled by the queue screen. */
+export async function fetchQueue(): Promise<{ active: Order[]; done: Order[]; lowStock: number }> {
+  const { store } = await requireStore();
+  const [active, done, low] = await Promise.all([
+    query<Order>(
+      `select ${ORDER_COLS} from orders o
+        where o.store_id = $1 and o.status in ('PENDING','QUEUED','PREPARING','READY')
+        order by o.created_at`,
+      [store.id],
+    ),
+    query<Order>(
+      `select ${ORDER_COLS} from orders o
+        where o.store_id = $1 and o.status in ('COMPLETED','CANCELLED')
+          and o.business_date = (now() at time zone $2)::date
+        order by o.updated_at desc limit 30`,
+      [store.id, store.timezone],
+    ),
+    query<{ n: number }>("select count(*)::int n from ingredients where store_id = $1 and current_stock <= min_stock", [store.id]),
+  ]);
+  return { active, done, lowStock: low[0]?.n ?? 0 };
+}

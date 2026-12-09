@@ -1,0 +1,220 @@
+"use client";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { AlertTriangle, Banknote, Minus, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { useCart } from "@/lib/cart";
+import { cn, formatTHB } from "@/lib/utils";
+import type { PublicMenu, PublicProduct } from "@/lib/types";
+import { posCreateOrder } from "@/actions/orders";
+import { ProductTile } from "@/components/menu/product-tile";
+import { ModifierDialog } from "@/components/menu/modifier-dialog";
+import { CategoryBar } from "@/components/menu/category-bar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { PromptPayQR } from "@/components/promptpay-qr";
+import { useToast } from "@/components/ui/toast";
+
+export default function PosScreen({
+  menu,
+  promptpayId,
+  lowStock,
+}: {
+  menu: PublicMenu;
+  promptpayId: string | null;
+  lowStock: { name: string; current_stock: number; unit: string }[];
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const cart = useCart();
+  const [cat, setCat] = useState("all");
+  const [q, setQ] = useState("");
+  const [picking, setPicking] = useState<PublicProduct | null>(null);
+  const [checkout, setCheckout] = useState<null | "CASH" | "PROMPTPAY">(null);
+  const [cash, setCash] = useState("");
+  const [table, setTable] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<{ order_number: string; total: number; change: number | null } | null>(null);
+
+  const products = useMemo(() => {
+    let list = cat === "all" ? menu.products : menu.products.filter((p) => p.category_id === cat);
+    if (q.trim()) list = list.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+    return list;
+  }, [cat, q, menu.products]);
+
+  function tap(p: PublicProduct) {
+    if (p.max_servings !== null && cart.qtyOf(p.id) >= p.max_servings) return toast(`${p.name}: วัตถุดิบเหลือพอแค่ ${p.max_servings} ที่`, "error");
+    if (p.modifier_groups.length) setPicking(p);
+    else cart.add(p);
+  }
+
+  const cashNum = Number(cash || 0);
+  const change = cashNum - cart.total;
+  const quickCash = Array.from(new Set([cart.total, ...[100, 500, 1000].map((b) => Math.ceil(cart.total / b) * b)])).filter((v) => v >= cart.total).slice(0, 4);
+
+  async function pay(method: "CASH" | "PROMPTPAY") {
+    setBusy(true);
+    const res = await posCreateOrder({
+      items: cart.toItems(),
+      payment_method: method,
+      cash_received: method === "CASH" ? cashNum || cart.total : null,
+      table_label: table,
+    });
+    setBusy(false);
+    if (!res.ok) return toast(res.error, "error");
+    setReceipt({ order_number: res.data.order_number, total: Number(res.data.total_amount), change: res.data.change_amount });
+    setCheckout(null);
+    setCash("");
+    setTable("");
+    cart.clear();
+    router.refresh(); // refresh stock-based availability
+  }
+
+  return (
+    <div className="flex h-[calc(100dvh-62px)] flex-col md:h-dvh lg:flex-row">
+      {/* product grid */}
+      <section className="flex min-h-0 flex-1 flex-col">
+        <div className="space-y-3 border-b border-stone-200 bg-stone-100 p-3">
+          {lowStock.length > 0 && (
+            <Link href="/inventory" className="flex items-center gap-2 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                สต็อกใกล้หมด: {lowStock.slice(0, 4).map((i) => `${i.name} (${Math.round(i.current_stock)}${i.unit})`).join(", ")}
+                {lowStock.length > 4 && ` และอีก ${lowStock.length - 4} รายการ`}
+              </span>
+            </Link>
+          )}
+          <div className="flex gap-2">
+            <div className="relative w-48 shrink-0">
+              <Search className="absolute left-3 top-3 h-5 w-5 text-stone-400" />
+              <Input className="pl-10" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <CategoryBar categories={menu.categories} active={cat} onChange={setCat} className="flex-1" />
+          </div>
+        </div>
+        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          {products.map((p) => (
+            <ProductTile key={p.id} product={p} onClick={() => tap(p)} inCart={cart.qtyOf(p.id)} />
+          ))}
+          {menu.products.length === 0 && (
+            <div className="col-span-full py-16 text-center text-stone-500">
+              ยังไม่มีเมนู —{" "}
+              <Link href="/menu" className="text-brand-700 underline">
+                เพิ่มเมนูแรก
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* cart */}
+      <aside className="flex max-h-[45dvh] w-full shrink-0 flex-col border-t border-stone-200 bg-white lg:max-h-none lg:w-[380px] lg:border-l lg:border-t-0">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <div className="text-lg font-bold">บิลปัจจุบัน</div>
+          {cart.count > 0 && (
+            <button onClick={cart.clear} className="flex items-center gap-1 text-sm text-red-600">
+              <Trash2 className="h-4 w-4" /> ล้าง
+            </button>
+          )}
+        </div>
+        <div className="flex-1 space-y-2 overflow-y-auto p-3">
+          {cart.lines.length === 0 && <p className="py-10 text-center text-stone-400">แตะเมนูเพื่อเพิ่มลงบิล</p>}
+          {cart.lines.map((l) => (
+            <div key={l.key} className="flex items-center gap-2 rounded-xl bg-stone-50 p-2">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{l.name}</div>
+                {(l.modifiers.length > 0 || l.note) && (
+                  <div className="truncate text-xs text-stone-500">{[...l.modifiers.map((m) => m.name), l.note].filter(Boolean).join(" · ")}</div>
+                )}
+                <div className="text-sm font-semibold text-brand-700">{formatTHB(l.unit_price * l.quantity)}</div>
+              </div>
+              <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-stone-200" onClick={() => cart.setQty(l.key, l.quantity - 1)}>
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="w-7 text-center text-lg font-bold">{l.quantity}</span>
+              <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-stone-200" onClick={() => cart.setQty(l.key, l.quantity + 1)}>
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-3 border-t p-4">
+          <div className="flex items-end justify-between">
+            <span className="text-stone-500">รวม {cart.count} รายการ</span>
+            <span className="text-3xl font-bold">{formatTHB(cart.total)}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="xl" variant="success" disabled={!cart.count} onClick={() => setCheckout("CASH")}>
+              <Banknote className="h-6 w-6" /> เงินสด
+            </Button>
+            <Button size="xl" disabled={!cart.count || !promptpayId} onClick={() => setCheckout("PROMPTPAY")} title={!promptpayId ? "ตั้งค่า PromptPay ในหน้า ตั้งค่า" : ""}>
+              <QrCode className="h-6 w-6" /> PromptPay
+            </Button>
+          </div>
+        </div>
+      </aside>
+
+      <ModifierDialog
+        product={picking}
+        onClose={() => setPicking(null)}
+        maxQty={picking?.max_servings != null ? Math.max(0, picking.max_servings - cart.qtyOf(picking.id)) : 99}
+        onAdd={(mods, note, qty) => {
+          cart.add(picking!, mods, note, qty);
+          setPicking(null);
+        }}
+      />
+
+      <Modal open={checkout === "CASH"} onClose={() => setCheckout(null)} title="รับเงินสด">
+        <div className="space-y-4">
+          <div className="flex justify-between text-lg">
+            <span>ยอดที่ต้องชำระ</span>
+            <b className="text-2xl">{formatTHB(cart.total)}</b>
+          </div>
+          <Input inputMode="decimal" className="h-16 text-center text-3xl font-bold" placeholder="รับเงินมา" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^0-9.]/g, ""))} autoFocus />
+          <div className="grid grid-cols-4 gap-2">
+            {quickCash.map((v) => (
+              <Button key={v} variant="outline" size="lg" onClick={() => setCash(String(v))}>
+                {v === cart.total ? "พอดี" : v}
+              </Button>
+            ))}
+          </div>
+          <Input placeholder="โต๊ะ / ชื่อลูกค้า (ไม่บังคับ)" value={table} onChange={(e) => setTable(e.target.value)} />
+          <div className={cn("rounded-2xl p-4 text-center", cash && change < 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800")}>
+            <div className="text-sm">เงินทอน</div>
+            <div className="text-4xl font-black">{cash ? (change < 0 ? `ขาด ${formatTHB(-change)}` : formatTHB(change)) : formatTHB(0)}</div>
+          </div>
+          <Button size="xl" variant="success" className="w-full" disabled={busy || (!!cash && change < 0)} onClick={() => pay("CASH")}>
+            {busy ? "กำลังบันทึก…" : "ยืนยันรับเงิน & ส่งเข้าครัว"}
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal open={checkout === "PROMPTPAY"} onClose={() => setCheckout(null)} title="ให้ลูกค้าสแกนจ่าย">
+        {promptpayId && <PromptPayQR promptpayId={promptpayId} amount={cart.total} size={260} />}
+        <Input className="mt-4" placeholder="โต๊ะ / ชื่อลูกค้า (ไม่บังคับ)" value={table} onChange={(e) => setTable(e.target.value)} />
+        <Button size="xl" className="mt-4 w-full" disabled={busy} onClick={() => pay("PROMPTPAY")}>
+          {busy ? "กำลังบันทึก…" : "ตรวจสลิปแล้ว · ยืนยันยอดโอน"}
+        </Button>
+      </Modal>
+
+      <Modal open={!!receipt} onClose={() => setReceipt(null)} title="บันทึกออเดอร์แล้ว">
+        {receipt && (
+          <div className="space-y-3 text-center">
+            <div className="text-6xl font-black">#{receipt.order_number}</div>
+            <div className="text-stone-500">ยอด {formatTHB(receipt.total)} · ส่งเข้าคิวครัวแล้ว</div>
+            {receipt.change != null && (
+              <div className="rounded-2xl bg-emerald-50 p-4 text-emerald-800">
+                <div className="text-sm">ทอนเงิน</div>
+                <div className="text-5xl font-black">{formatTHB(receipt.change)}</div>
+              </div>
+            )}
+            <Button size="lg" className="w-full" onClick={() => setReceipt(null)}>
+              บิลถัดไป
+            </Button>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

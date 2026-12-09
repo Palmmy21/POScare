@@ -1,0 +1,39 @@
+"use client";
+import { useCallback, useMemo, useState } from "react";
+import type { CartLine, PublicModifier, PublicProduct } from "@/lib/types";
+import type { ItemInput } from "@/actions/orders";
+
+export function lineKey(productId: string, mods: PublicModifier[], note: string) {
+  return [productId, ...mods.map((m) => m.id).sort(), note.trim()].join("|");
+}
+
+export function useCart() {
+  const [lines, setLines] = useState<CartLine[]>([]);
+
+  const add = useCallback((p: PublicProduct, mods: PublicModifier[] = [], note = "", qty = 1) => {
+    const key = lineKey(p.id, mods, note);
+    const unit = Number(p.price) + mods.reduce((s, m) => s + Number(m.price_delta), 0);
+    setLines((ls) => {
+      const found = ls.find((l) => l.key === key);
+      if (found) return ls.map((l) => (l.key === key ? { ...l, quantity: Math.min(99, l.quantity + qty) } : l));
+      return [...ls, { key, product_id: p.id, name: p.name, image_url: p.image_url, unit_price: unit, quantity: qty, modifiers: mods, note: note.trim() }];
+    });
+  }, []);
+
+  const setQty = useCallback((key: string, qty: number) => {
+    setLines((ls) => (qty <= 0 ? ls.filter((l) => l.key !== key) : ls.map((l) => (l.key === key ? { ...l, quantity: Math.min(99, qty) } : l))));
+  }, []);
+
+  const clear = useCallback(() => setLines([]), []);
+  const total = useMemo(() => lines.reduce((s, l) => s + l.unit_price * l.quantity, 0), [lines]);
+  const count = useMemo(() => lines.reduce((s, l) => s + l.quantity, 0), [lines]);
+  const toItems = useCallback(
+    (): ItemInput[] => lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, modifier_ids: l.modifiers.map((m) => m.id), note: l.note })),
+    [lines],
+  );
+
+  /** How many of a product are already in the cart (for max_servings checks) */
+  const qtyOf = useCallback((productId: string) => lines.filter((l) => l.product_id === productId).reduce((s, l) => s + l.quantity, 0), [lines]);
+
+  return { lines, add, setQty, clear, total, count, toItems, qtyOf };
+}

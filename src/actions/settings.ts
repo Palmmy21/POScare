@@ -1,0 +1,36 @@
+"use server";
+import crypto from "node:crypto";
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { query } from "@/lib/db";
+import { requireStore, sha256, STORE_COOKIE } from "@/lib/auth";
+import { rpcErrorMessage } from "@/lib/utils";
+
+export async function updateStore(input: { name: string; promptpay_id: string; order_prefix: string }) {
+  const { store, role } = await requireStore();
+  if (role !== "owner" && role !== "manager") return { error: "ไม่มีสิทธิ์" };
+  try {
+    await query("update stores set name = $1, promptpay_id = nullif(trim($2), ''), order_prefix = upper($3) where id = $4", [
+      input.name.trim(), input.promptpay_id, input.order_prefix || "CC", store.id,
+    ]);
+    revalidatePath("/", "layout");
+    return {};
+  } catch (e) {
+    return { error: rpcErrorMessage(e as Error) };
+  }
+}
+
+/** Accounting API key — shown once, only its sha256 is stored. */
+export async function generateApiKey(): Promise<{ key?: string; error?: string }> {
+  const { store, role } = await requireStore();
+  if (role !== "owner") return { error: "เฉพาะเจ้าของร้านเท่านั้น" };
+  const key = "pck_" + crypto.randomBytes(24).toString("hex");
+  await query("update stores set api_key_hash = $1 where id = $2", [sha256(key), store.id]);
+  revalidatePath("/settings");
+  return { key };
+}
+
+export async function switchStore(storeId: string) {
+  (await cookies()).set(STORE_COOKIE, storeId, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
+  revalidatePath("/", "layout");
+}

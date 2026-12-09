@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# POS Care
 
-## Getting Started
+Restaurant POS + QR ordering + recipe-level costing. Next.js 15 (App Router) · Tailwind · **Neon Postgres** · Recharts · PromptPay QR.
 
-First, run the development server:
+## Run locally (no setup)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglite`, migrates itself and creates a demo store
+(login `demo@poscare.local` / `demo1234`, customer menu at `/s/chicken-care`). Delete `.pglite/` to reset.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Use Neon
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create a Neon project and copy the **pooled** connection string.
+2. `.env.local` → `DATABASE_URL=postgresql://...` (see `.env.example`)
+3. `npm run db:migrate` (applies `db/migrations/*.sql`)
+4. Deploy to Vercel with the same `DATABASE_URL`, then sign up and create the store at `/onboarding`.
 
-## Learn More
+## Where things are
 
-To learn more about Next.js, take a look at the following resources:
+| Area | Path |
+|---|---|
+| Schema, transactional functions (create_order, void_order, restock WAC, …) | `db/migrations/001_init.sql` |
+| Demo data + 3 weeks of simulated sales | `db/migrations/002_demo_seed.sql` |
+| Customer QR menu / order tracking | `src/app/s/[slug]` |
+| POS, queue, inventory, menu & BOM, dashboard, settings | `src/app/(staff)/*` |
+| Server actions (all DB writes, scoped to the session's store) | `src/actions/*` |
+| Forecasting (day-of-week moving average, days of cover) | `src/lib/forecast.ts` |
+| Accounting API `GET /api/v1/daily-summary?from&to` (`x-api-key`) | `src/app/api/v1` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`npm run db:test` runs a SQL smoke test (seed, void + stock return, stock guard, modifier validation) in memory.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Design notes
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Neon instead of Supabase** → own auth (scrypt + DB sessions, httpOnly cookie); status updates by 3‑second polling only while the tab is visible; menu images stored as ≤100KB WebP in Postgres and served with immutable cache headers.
+- **Stock integrity**: every order is one plpgsql call that locks the ingredient rows in id order, checks stock, snapshots COGS at weighted-average cost and deducts — atomically. A trigger blocks any stock change made outside these functions.
+- **Multi-tenant**: every table has `store_id`; server code always takes the store from the session, never from the client.
+- Out of scope (phase 1): thermal printers, full tax invoices, staff/time tracking.

@@ -1,0 +1,145 @@
+export type OrderStatus = "PENDING" | "QUEUED" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+export type PaymentMethod = "CASH" | "PROMPTPAY";
+export type OrderSource = "QR" | "POS";
+export type MemberRole = "owner" | "manager" | "cashier";
+
+export interface Store {
+  id: string;
+  name: string;
+  slug: string;
+  promptpay_id: string | null;
+  order_prefix: string;
+  timezone: string;
+  api_key_hash?: string | null;
+}
+
+export interface Category { id: string; store_id: string; name: string; sort_order: number }
+
+export interface Product {
+  id: string;
+  store_id: string;
+  category_id: string | null;
+  name: string;
+  description: string | null;
+  price: number;
+  image_url: string | null;
+  is_available: boolean;
+  is_recommended: boolean;
+  sort_order: number;
+}
+
+export interface Ingredient {
+  id: string;
+  store_id: string;
+  name: string;
+  unit: string;
+  current_stock: number;
+  min_stock: number;
+  cost_per_unit: number;
+}
+
+export interface Recipe { id: string; store_id: string; product_id: string; ingredient_id: string; quantity_used: number }
+
+export interface ModifierGroup { id: string; store_id: string; name: string; min_select: number; max_select: number; sort_order: number }
+export interface Modifier { id: string; store_id: string; group_id: string; name: string; price_delta: number; is_available: boolean; sort_order: number }
+export interface ModifierRecipe { id: string; store_id: string; modifier_id: string; ingredient_id: string; quantity_used: number }
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string | null;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  unit_cost_at_sale: number;
+  modifiers: { id: string; name: string; price_delta: number }[];
+  note: string | null;
+}
+
+export interface Order {
+  id: string;
+  store_id: string;
+  order_number: string;
+  business_date: string;
+  source: OrderSource;
+  payment_method: PaymentMethod | null;
+  status: OrderStatus;
+  total_amount: number;
+  total_cost: number;
+  cash_received: number | null;
+  change_amount: number | null;
+  table_label: string | null;
+  customer_note: string | null;
+  void_reason: string | null;
+  stock_restored: boolean;
+  paid_at: string | null;
+  created_at: string;
+  order_items?: OrderItem[];
+}
+
+export interface StockLog {
+  id: string;
+  ingredient_id: string;
+  change_amount: number;
+  type: "SALE" | "RESTOCK" | "WASTE" | "VOID" | "ADJUST";
+  unit_cost: number | null;
+  balance_after: number | null;
+  note: string | null;
+  created_at: string;
+}
+
+/* ---------- Public (customer) menu, shape returned by get_public_menu ---------- */
+export interface PublicModifier { id: string; name: string; price_delta: number }
+export interface PublicModifierGroup { id: string; name: string; min_select: number; max_select: number; modifiers: PublicModifier[] }
+export interface PublicProduct {
+  id: string;
+  category_id: string | null;
+  name: string;
+  description: string | null;
+  price: number;
+  image_url: string | null;
+  is_recommended: boolean;
+  sold_out: boolean;
+  max_servings: number | null;
+  modifier_groups: PublicModifierGroup[];
+}
+export interface PublicMenu {
+  store: { id: string; name: string; slug: string; has_promptpay: boolean };
+  categories: { id: string; name: string }[];
+  products: PublicProduct[];
+}
+
+export interface PublicOrder {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  source: OrderSource;
+  payment_method: PaymentMethod | null;
+  total_amount: number;
+  table_label: string | null;
+  created_at: string;
+  paid: boolean;
+  store: { name: string; slug: string; promptpay_id: string | null };
+  items: { name: string; quantity: number; unit_price: number; modifiers: PublicModifier[]; note: string | null }[];
+}
+
+/* ---------- Cart (shared by customer app and POS) ---------- */
+export interface CartLine {
+  key: string; // product + modifiers + note
+  product_id: string;
+  name: string;
+  image_url: string | null;
+  unit_price: number;
+  quantity: number;
+  modifiers: PublicModifier[];
+  note: string;
+}
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING: "รอตรวจสอบยอด",
+  QUEUED: "รอคิวทำ",
+  PREPARING: "กำลังทำ",
+  READY: "พร้อมเสิร์ฟ",
+  COMPLETED: "เสร็จสิ้น",
+  CANCELLED: "ยกเลิก",
+};

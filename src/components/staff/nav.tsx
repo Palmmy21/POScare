@@ -1,0 +1,54 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LayoutGrid, ListOrdered, Package, UtensilsCrossed, BarChart3, Settings, LogOut } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { signOut } from "@/actions/auth";
+import type { MemberRole } from "@/lib/types";
+
+const ITEMS = [
+  { href: "/pos", label: "ขายหน้าร้าน", icon: LayoutGrid, roles: ["owner", "manager", "cashier"] },
+  { href: "/orders", label: "คิวออเดอร์", icon: ListOrdered, roles: ["owner", "manager", "cashier"] },
+  { href: "/inventory", label: "คลังวัตถุดิบ", icon: Package, roles: ["owner", "manager", "cashier"] },
+  { href: "/menu", label: "เมนู & สูตร", icon: UtensilsCrossed, roles: ["owner", "manager"] },
+  { href: "/dashboard", label: "แดชบอร์ด", icon: BarChart3, roles: ["owner", "manager"] },
+  { href: "/settings", label: "ตั้งค่า", icon: Settings, roles: ["owner", "manager"] },
+];
+
+export function StaffNav({ storeName, role, email, lowStock }: { storeName: string; role: MemberRole; email: string; lowStock: number }) {
+  const path = usePathname();
+  return (
+    <nav className="no-print sticky top-0 z-30 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200 bg-white px-2 py-1.5 md:h-dvh md:w-24 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-2 md:py-3">
+      <div className="mr-2 flex shrink-0 items-center gap-2 md:mb-3 md:mr-0 md:flex-col" title={`${storeName} · ${email}`}>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">PC</div>
+        <div className="max-w-20 truncate text-xs font-medium text-stone-600">{storeName}</div>
+      </div>
+      {ITEMS.filter((i) => i.roles.includes(role)).map((item) => {
+        const active = path === item.href || path.startsWith(item.href + "/");
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={cn(
+              "relative flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-3 py-2 text-[11px] font-medium transition md:w-full",
+              active ? "bg-brand-50 text-brand-700" : "text-stone-600 hover:bg-stone-100",
+            )}
+          >
+            <Icon className="h-6 w-6" />
+            {item.label}
+            {item.href === "/inventory" && lowStock > 0 && (
+              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{lowStock}</span>
+            )}
+          </Link>
+        );
+      })}
+      <form action={signOut} className="ml-auto md:ml-0 md:mt-auto md:w-full">
+        <button className="flex w-full flex-col items-center gap-0.5 rounded-xl px-3 py-2 text-[11px] text-stone-500 hover:bg-stone-100">
+          <LogOut className="h-5 w-5" />
+          ออก
+        </button>
+      </form>
+    </nav>
+  );
+}
