@@ -28,7 +28,8 @@ export function StaffNav({ storeName, role, email, lowStock }: { storeName: stri
   return (
     <nav ref={navRef} className="no-print sticky top-0 z-30 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200/80 bg-white/90 h-[60px] px-2 py-1 backdrop-blur md:h-dvh md:w-[88px] md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-2 md:py-4">
       <div className="mr-2 flex shrink-0 items-center gap-2 md:mb-3 md:mr-0 md:flex-col" title={`${storeName} · ${email}`}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white shadow-lift shadow-brand-600/30">PC</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="POS Care" width={36} height={36} className="h-9 w-9 shrink-0 rounded-xl bg-white shadow-soft ring-1 ring-stone-200/80" />
         <div className="hidden max-w-20 truncate text-[11px] font-semibold text-stone-700 sm:block">{storeName}</div>
       </div>
       {ITEMS.filter((i) => i.roles.includes(role)).map((item) => {
