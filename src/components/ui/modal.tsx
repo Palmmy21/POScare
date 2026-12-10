@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +26,17 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  // lock page scroll behind the sheet (iOS otherwise scrolls the layout under it)
+  React.useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
+
+  if (!open || typeof document === "undefined") return null;
+  // Portal to <body>: a parent with transform / backdrop-filter would otherwise trap a position:fixed overlay inside itself.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-stone-950/40 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
       <div
         role="dialog"
@@ -43,6 +53,7 @@ export function Modal({
         <div className="p-5">{children}</div>
         {footer && <div className="sticky bottom-0 border-t border-stone-100 bg-white/95 px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    (document.querySelector("[data-portal-root]") as HTMLElement | null) ?? document.body,
   );
 }

@@ -8,7 +8,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const row = await one<{ theme: unknown; logo_url: string | null }>("select theme, logo_url from stores where slug = $1", [slug.toLowerCase()]);
   const theme = parseTheme(row?.theme);
   return (
-    <div style={{ ...themeVars(theme), background: "var(--page-bg)" } as React.CSSProperties} className="min-h-dvh">
+    <div style={{ ...themeVars(theme), background: "var(--page-bg)" } as React.CSSProperties} className="min-h-dvh" data-portal-root="">
       <meta name="theme-color" content={readablePrimary(theme.primary)} />
       <BrandProvider value={{ theme, logoUrl: row?.logo_url ?? null }}>{children}</BrandProvider>
     </div>

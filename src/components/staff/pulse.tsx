@@ -13,7 +13,7 @@ type Ctx = {
   refresh: () => Promise<void>;
   sound: boolean;
   setSound: (v: boolean) => void;
-  notify: NotificationPermission | "unsupported";
+  notify: NotificationPermission | "unsupported" | "ios-install";
   askNotify: () => void;
   /** bumps whenever new orders arrive, so pages can reload their own data */
   tick: number;
@@ -44,6 +44,9 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     setSoundState(localStorage.getItem("poscare:sound") !== "off");
     if ("Notification" in window) setNotify(Notification.permission);
+    else if (isIOS() && !isStandalone()) setNotify("ios-install");
+    // a service worker is needed for notifications on iPhone home-screen apps and Android Chrome
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
     // browsers only allow audio after a gesture: unlock on the first tap anywhere
     const unlock = () => unlockAudio();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -79,15 +82,13 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
         navigator.vibrate?.([200, 100, 200]);
         if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
           const where = [...new Set(fresh.map((o) => o.table_label).filter(Boolean))].join(", ");
-          try {
-            new Notification(`ออเดอร์ใหม่ ${fresh.length} รายการ`, {
-              body: fresh.map((o) => `#${o.order_number}`).join(" ") + (where ? ` · ${where}` : ""),
-              icon: "/icon-192.png",
-              tag: "poscare-new-order",
-            });
-          } catch {
-            /* some mobile browsers only allow notifications from a service worker */
-          }
+          void showNotification(`ออเดอร์ใหม่ ${fresh.length} รายการ`, {
+            body: fresh.map((o) => `#${o.order_number}`).join(" ") + (where ? ` · ${where}` : ""),
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag: "poscare-new-order",
+            data: { url: "/tables" },
+          });
         }
         setTick((t) => t + 1);
       }
@@ -141,4 +142,18 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
 
   const value = React.useMemo(() => ({ pulse, refresh, sound, setSound, notify, askNotify, tick }), [pulse, refresh, sound, setSound, notify, askNotify, tick]);
   return <PulseCtx.Provider value={value}>{children}</PulseCtx.Provider>;
+}
+
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/** Prefer the service worker (the only way on iPhone and Android); fall back to the page API on desktop. */
+async function showNotification(title: string, options: NotificationOptions) {
+  try {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    if (reg) return await reg.showNotification(title, options);
+    new Notification(title, options);
+  } catch {
+    /* notification blocked or unsupported: sound, vibration and the red banner still fire */
+  }
 }

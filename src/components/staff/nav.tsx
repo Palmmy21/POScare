@@ -210,15 +210,26 @@ export function NotifySettings({ sound, setSound, notify, askNotify }: { sound: 
           <div className="text-xs text-stone-500">{sound ? "เปิดอยู่ · แตะเพื่อปิด" : "ปิดอยู่ · แตะเพื่อเปิด (จะเล่นเสียงทดสอบ)"}</div>
         </div>
       </button>
-      <button onClick={askNotify} disabled={notify === "granted" || notify === "unsupported"} className="flex w-full items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3 text-left disabled:opacity-70">
+      <button onClick={askNotify} disabled={notify === "granted" || notify === "unsupported" || notify === "ios-install"} className="flex w-full items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3 text-left disabled:opacity-70">
         <BellRing className={cn("h-5 w-5", notify === "granted" ? "text-emerald-600" : "text-stone-400")} />
         <div className="flex-1">
           <div className="font-semibold">แจ้งเตือนบนเครื่อง</div>
           <div className="text-xs text-stone-500">
-            {notify === "granted" ? "อนุญาตแล้ว · เด้งเตือนแม้สลับไปแอปอื่น" : notify === "denied" ? "ถูกบล็อกไว้ · เปิดได้ในการตั้งค่าเบราว์เซอร์" : notify === "unsupported" ? "เบราว์เซอร์นี้ไม่รองรับ" : "แตะเพื่ออนุญาต"}
+            {notify === "granted" ? "อนุญาตแล้ว · เด้งเตือนแม้สลับไปแอปอื่น" : notify === "denied" ? "ถูกบล็อกไว้ · เปิดได้ในการตั้งค่าเบราว์เซอร์" : notify === "unsupported" ? "เบราว์เซอร์นี้ไม่รองรับ (ยังมีเสียงและแถบแดงเตือน)" : notify === "ios-install" ? "iPhone ต้องติดตั้งเป็นแอปก่อน (ดูวิธีด้านล่าง)" : "แตะเพื่ออนุญาต"}
           </div>
         </div>
       </button>
+      {notify === "ios-install" && (
+        <div className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900">
+          <div className="mb-1 font-semibold">เปิดแจ้งเตือนบน iPhone / iPad</div>
+          <ol className="list-decimal space-y-0.5 pl-5">
+            <li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari</li>
+            <li>เลือก <b>เพิ่มไปยังหน้าจอโฮม</b></li>
+            <li>เปิด POS Care จากไอคอนบนหน้าจอโฮม แล้วกลับมากดเปิดแจ้งเตือนที่นี่</li>
+          </ol>
+          <p className="mt-1 text-xs text-sky-800">ต้องเป็น iOS 16.4 ขึ้นไป</p>
+        </div>
+      )}
     </div>
   );
 }
