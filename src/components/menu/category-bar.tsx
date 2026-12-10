@@ -17,10 +17,11 @@ export function CategoryBar({
       {[{ id: "all", name: "ทั้งหมด" }, ...categories].map((c) => (
         <button
           key={c.id}
+          type="button"
           onClick={() => onChange(c.id)}
           className={cn(
-            "h-11 shrink-0 rounded-full px-5 text-base font-medium transition",
-            active === c.id ? "bg-stone-900 text-white" : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50",
+            "h-10 shrink-0 rounded-full px-4 text-sm font-medium transition",
+            active === c.id ? "bg-stone-900 text-white shadow-soft" : "bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-50 hover:text-stone-900",
           )}
         >
           {c.name}

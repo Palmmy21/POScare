@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "db:test": "node scripts/test-sql.mjs"
+    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

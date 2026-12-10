@@ -1,22 +1,22 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
-import type { CartLine, PublicModifier, PublicProduct } from "@/lib/types";
+import type { CartLine, PublicModifier, PublicProduct, PublicSize } from "@/lib/types";
 import type { ItemInput } from "@/actions/orders";
 
-export function lineKey(productId: string, mods: PublicModifier[], note: string) {
-  return [productId, ...mods.map((m) => m.id).sort(), note.trim()].join("|");
+export function lineKey(productId: string, sizeId: string | null, mods: PublicModifier[], note: string) {
+  return [productId, sizeId ?? "", ...mods.map((m) => m.id).sort(), note.trim()].join("|");
 }
 
 export function useCart() {
   const [lines, setLines] = useState<CartLine[]>([]);
 
-  const add = useCallback((p: PublicProduct, mods: PublicModifier[] = [], note = "", qty = 1) => {
-    const key = lineKey(p.id, mods, note);
-    const unit = Number(p.price) + mods.reduce((s, m) => s + Number(m.price_delta), 0);
+  const add = useCallback((p: PublicProduct, size: PublicSize | null = null, mods: PublicModifier[] = [], note = "", qty = 1) => {
+    const key = lineKey(p.id, size?.id ?? null, mods, note);
+    const unit = Number(size ? size.price : p.price) + mods.reduce((s, m) => s + Number(m.price_delta), 0);
     setLines((ls) => {
       const found = ls.find((l) => l.key === key);
       if (found) return ls.map((l) => (l.key === key ? { ...l, quantity: Math.min(99, l.quantity + qty) } : l));
-      return [...ls, { key, product_id: p.id, name: p.name, image_url: p.image_url, unit_price: unit, quantity: qty, modifiers: mods, note: note.trim() }];
+      return [...ls, { key, product_id: p.id, size_id: size?.id ?? null, size_name: size?.name ?? null, name: p.name, image_url: p.image_url, unit_price: unit, quantity: qty, modifiers: mods, note: note.trim() }];
     });
   }, []);
 
@@ -28,12 +28,15 @@ export function useCart() {
   const total = useMemo(() => lines.reduce((s, l) => s + l.unit_price * l.quantity, 0), [lines]);
   const count = useMemo(() => lines.reduce((s, l) => s + l.quantity, 0), [lines]);
   const toItems = useCallback(
-    (): ItemInput[] => lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, modifier_ids: l.modifiers.map((m) => m.id), note: l.note })),
+    (): ItemInput[] => lines.map((l) => ({ product_id: l.product_id, size_id: l.size_id, quantity: l.quantity, modifier_ids: l.modifiers.map((m) => m.id), note: l.note })),
     [lines],
   );
 
   /** How many of a product are already in the cart (for max_servings checks) */
   const qtyOf = useCallback((productId: string) => lines.filter((l) => l.product_id === productId).reduce((s, l) => s + l.quantity, 0), [lines]);
 
-  return { lines, add, setQty, clear, total, count, toItems, qtyOf };
+  /** How many of one size are already in the cart */
+  const qtyOfSize = useCallback((sizeId: string) => lines.filter((l) => l.size_id === sizeId).reduce((s, l) => s + l.quantity, 0), [lines]);
+
+  return { lines, add, setQty, clear, total, count, toItems, qtyOf, qtyOfSize };
 }

@@ -47,6 +47,11 @@ export function rpcErrorMessage(err: { message?: string } | null | undefined): s
     OWNER_ONLY: "เฉพาะเจ้าของร้านเท่านั้น",
     STORE_NOT_EMPTY: "ร้านนี้มีเมนูอยู่แล้ว",
     INVALID_COST: "ต้นทุนไม่ถูกต้อง",
+    SIZE_REQUIRED: `กรุณาเลือกไซซ์: ${detail ?? ""}`,
+    INVALID_SIZE: "ไซซ์ไม่ถูกต้อง กรุณารีเฟรชเมนู",
+    NAME_REQUIRED: "กรุณาใส่ชื่อเมนู",
+    SIZE_NAME_REQUIRED: "กรุณาตั้งชื่อไซซ์ให้ครบ",
+    TENANT_MISMATCH: "ข้อมูลไม่ตรงกับร้าน กรุณารีเฟรช",
   };
   if (msg.includes("duplicate key") && msg.includes("slug")) return "ลิงก์ร้าน (slug) นี้ถูกใช้แล้ว";
   return map[code?.trim()] ?? msg;

@@ -246,7 +246,7 @@ function RankCard({ title, rows, metric, format }: { title: string; rows: Produc
       <CardContent className="space-y-3">
         {rows.length === 0 && <p className="text-sm text-stone-400">ยังไม่มียอดขายในช่วงนี้</p>}
         {rows.map((p, i) => (
-          <div key={p.product_id ?? i} title={format(p)}>
+          <div key={`${p.product_id}-${i}`} title={format(p)}>
             <div className="mb-1 flex justify-between text-sm">
               <span className="font-medium">
                 <span className="mr-2 text-stone-400">{i + 1}</span>

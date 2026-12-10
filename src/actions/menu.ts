@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { one, query } from "@/lib/db";
+import { one, query, rpc } from "@/lib/db";
 import { canManage, requireStore } from "@/lib/auth";
 import { rpcErrorMessage } from "@/lib/utils";
 
@@ -55,6 +55,14 @@ export async function uploadImage(base64: string): Promise<Result<string>> {
 }
 
 /* ---------------- products ---------------- */
+export type BomInput = { ingredient_id: string; quantity_used: number };
+export interface SizeInput {
+  id?: string;
+  name: string;
+  price: number;
+  is_available: boolean;
+  recipe: BomInput[];
+}
 export interface ProductInput {
   id?: string;
   category_id: string | null;
@@ -65,51 +73,35 @@ export interface ProductInput {
   is_available: boolean;
   is_recommended: boolean;
   sort_order: number;
-  recipe: { ingredient_id: string; quantity_used: number }[];
+  recipe: BomInput[];
   modifier_group_ids: string[];
+  sizes: SizeInput[];
 }
 
-export async function saveProduct(input: ProductInput): Promise<Result> {
+const cleanBom = (lines: BomInput[]) => {
+  const out = lines.filter((r) => r.ingredient_id && Number(r.quantity_used) > 0).map((r) => ({ ingredient_id: r.ingredient_id, quantity_used: Number(r.quantity_used) }));
+  if (new Set(out.map((r) => r.ingredient_id)).size !== out.length) throw new Error("DUPLICATE_INGREDIENT");
+  return out;
+};
+
+/** Product + sizes + recipes are saved by one SQL function → one transaction. */
+export async function saveProduct(input: ProductInput): Promise<Result<string>> {
   try {
-    const { store } = await manager();
+    const { store, userId } = await manager();
     if (!input.name.trim()) return { ok: false, error: "กรุณาใส่ชื่อเมนู" };
-    let id = input.id;
-    const vals = [input.category_id || null, input.name.trim(), input.description || null, input.price, input.image_url, input.is_available, input.is_recommended, input.sort_order];
-    if (id) {
-      await query(
-        `update products set category_id=$1, name=$2, description=$3, price=$4, image_url=$5, is_available=$6, is_recommended=$7, sort_order=$8
-          where id = $9 and store_id = $10`,
-        [...vals, id, store.id],
-      );
-    } else {
-      const row = await one<{ id: string }>(
-        `insert into products (category_id, name, description, price, image_url, is_available, is_recommended, sort_order, store_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-        [...vals, store.id],
-      );
-      id = row!.id;
-    }
-    // Replace BOM + modifier links (product is owned by this store, triggers re-check ingredient ownership)
-    const recipe = input.recipe.filter((r) => r.ingredient_id && r.quantity_used > 0);
-    await query(
-      "delete from recipes where product_id = $1 and store_id = $2", [id, store.id]);
-    await query(
-      `insert into recipes (store_id, product_id, ingredient_id, quantity_used)
-       select $2, $1, (x->>'ingredient_id')::uuid, (x->>'quantity_used')::numeric from jsonb_array_elements($3::jsonb) x`,
-      [id, store.id, JSON.stringify(recipe)],
-    );
-    await query(
-      "delete from product_modifier_groups where product_id = $1 and store_id = $2", [id, store.id]);
-    await query(
-      `insert into product_modifier_groups (store_id, product_id, modifier_group_id, sort_order)
-       select $2, $1, g.id, x.ord from unnest($3::uuid[]) with ordinality x(gid, ord)
-         join modifier_groups g on g.id = x.gid and g.store_id = $2`,
-      [id, store.id, input.modifier_group_ids],
-    );
-    return done(null);
+    if (input.sizes.some((s) => !s.name.trim())) return { ok: false, error: "กรุณาตั้งชื่อไซซ์ให้ครบ" };
+    if (new Set(input.sizes.map((s) => s.name.trim())).size !== input.sizes.length) return { ok: false, error: "ชื่อไซซ์ซ้ำกัน" };
+    if (input.sizes.some((s) => !(Number(s.price) >= 0))) return { ok: false, error: "ราคาไซซ์ไม่ถูกต้อง" };
+    const data = {
+      ...input,
+      price: Number(input.price) || 0,
+      recipe: cleanBom(input.recipe),
+      sizes: input.sizes.map((s) => ({ ...s, name: s.name.trim(), price: Number(s.price) || 0, recipe: cleanBom(s.recipe) })),
+    };
+    const id = await rpc<string>("save_product", { p_user_id: userId, p_store_id: store.id, p_data: data });
+    return done(id);
   } catch (e) {
-    const msg = (e as Error).message;
-    if (msg.includes("recipes_product_id_ingredient_id_key")) return { ok: false, error: "มีวัตถุดิบซ้ำในสูตร" };
+    if ((e as Error).message === "DUPLICATE_INGREDIENT") return { ok: false, error: "มีวัตถุดิบซ้ำในสูตรเดียวกัน" };
     return fail(e);
   }
 }

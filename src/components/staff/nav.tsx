@@ -18,10 +18,10 @@ const ITEMS = [
 export function StaffNav({ storeName, role, email, lowStock }: { storeName: string; role: MemberRole; email: string; lowStock: number }) {
   const path = usePathname();
   return (
-    <nav className="no-print sticky top-0 z-30 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200 bg-white px-2 py-1.5 md:h-dvh md:w-24 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-2 md:py-3">
+    <nav className="no-print sticky top-0 z-30 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200/80 bg-white/90 px-2 py-1.5 backdrop-blur md:h-dvh md:w-[88px] md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-2 md:py-4">
       <div className="mr-2 flex shrink-0 items-center gap-2 md:mb-3 md:mr-0 md:flex-col" title={`${storeName} · ${email}`}>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">PC</div>
-        <div className="max-w-20 truncate text-xs font-medium text-stone-600">{storeName}</div>
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white shadow-lift shadow-brand-600/30">PC</div>
+        <div className="max-w-20 truncate text-[11px] font-semibold text-stone-700">{storeName}</div>
       </div>
       {ITEMS.filter((i) => i.roles.includes(role)).map((item) => {
         const active = path === item.href || path.startsWith(item.href + "/");
@@ -31,11 +31,13 @@ export function StaffNav({ storeName, role, email, lowStock }: { storeName: stri
             key={item.href}
             href={item.href}
             className={cn(
-              "relative flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-3 py-2 text-[11px] font-medium transition md:w-full",
-              active ? "bg-brand-50 text-brand-700" : "text-stone-600 hover:bg-stone-100",
+              "group relative flex shrink-0 flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-medium transition md:w-full",
+              active ? "text-brand-700" : "text-stone-500 hover:text-stone-900",
             )}
           >
-            <Icon className="h-6 w-6" />
+            <span className={cn("flex h-9 w-12 items-center justify-center rounded-xl transition", active ? "bg-brand-50 ring-1 ring-brand-200/70" : "group-hover:bg-stone-100")}>
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.8} />
+            </span>
             {item.label}
             {item.href === "/inventory" && lowStock > 0 && (
               <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{lowStock}</span>

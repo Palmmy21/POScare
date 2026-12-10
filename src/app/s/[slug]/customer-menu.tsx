@@ -39,7 +39,7 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
   const recommended = menu.products.filter((p) => p.is_recommended && !p.sold_out);
 
   function tap(p: PublicProduct) {
-    if (p.modifier_groups.length) setPicking(p);
+    if (p.modifier_groups.length || p.sizes.length) setPicking(p);
     else {
       if (p.max_servings !== null && cart.qtyOf(p.id) >= p.max_servings) return toast("วัตถุดิบเหลือไม่พอสำหรับเพิ่มอีก", "error");
       cart.add(p);
@@ -61,12 +61,14 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
 
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-stone-50 pb-28">
-      <header className="bg-gradient-to-br from-brand-600 to-brand-500 px-5 pb-6 pt-8 text-white">
+      <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-500 to-amber-500 px-5 pb-7 pt-9 text-white">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-20 right-20 h-40 w-40 rounded-full bg-white/10" />
         <div className="text-sm opacity-90">ยินดีต้อนรับสู่</div>
-        <h1 className="text-2xl font-bold">{menu.store.name}</h1>
+        <h1 className="relative text-[28px] font-bold leading-tight tracking-tight">{menu.store.name}</h1>
         <div className="mt-1 text-sm opacity-90">{table ? `📍 ${table} · ` : ""}สั่งเลย ไม่ต้องโหลดแอป</div>
         {lastOrder && (
-          <Link href={`/s/${menu.store.slug}/order/${lastOrder}`} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-sm font-medium">
+          <Link href={`/s/${menu.store.slug}/order/${lastOrder}`} className="relative mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-sm font-medium ring-1 ring-white/30 backdrop-blur">
             <Receipt className="h-4 w-4" /> ดูสถานะออเดอร์ล่าสุด
           </Link>
         )}
@@ -85,7 +87,7 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
         </section>
       )}
 
-      <div className="sticky top-0 z-20 bg-stone-50/95 px-4 py-3 backdrop-blur">
+      <div className="sticky top-0 z-20 border-b border-stone-200/60 bg-stone-50/85 px-4 py-3 backdrop-blur-md">
         <CategoryBar categories={menu.categories} active={cat} onChange={setCat} />
       </div>
 
@@ -98,7 +100,7 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
 
       {cart.count > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-2xl p-4">
-          <Button size="xl" className="w-full justify-between rounded-2xl shadow-xl" onClick={() => setCartOpen(true)}>
+          <Button size="xl" className="w-full justify-between rounded-2xl shadow-float" onClick={() => setCartOpen(true)}>
             <span className="flex items-center gap-2">
               <ShoppingBag className="h-6 w-6" />
               <span className="rounded-full bg-white/25 px-2.5 text-base">{cart.count}</span>
@@ -111,9 +113,13 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
       <ModifierDialog
         product={picking}
         onClose={() => setPicking(null)}
-        maxQty={picking?.max_servings != null ? Math.max(0, picking.max_servings - cart.qtyOf(picking.id)) : 99}
-        onAdd={(mods, n, q) => {
-          cart.add(picking!, mods, n, q);
+        remaining={(s) => {
+          if (!picking) return 0;
+          const max = s ? s.max_servings : picking.max_servings;
+          return max == null ? 99 : Math.max(0, max - (s ? cart.qtyOfSize(s.id) : cart.qtyOf(picking.id)));
+        }}
+        onAdd={(size, mods, n, q) => {
+          cart.add(picking!, size, mods, n, q);
           toast(`เพิ่ม ${picking!.name} แล้ว`, "info");
           setPicking(null);
         }}
@@ -127,7 +133,10 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
                 <ProductImage product={l} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{l.name}</div>
+                <div className="font-medium">
+                  {l.name}
+                  {l.size_name && <span className="ml-1.5 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-stone-700">{l.size_name}</span>}
+                </div>
                 {l.modifiers.length > 0 && <div className="text-sm text-stone-500">{l.modifiers.map((m) => m.name).join(", ")}</div>}
                 {l.note && <div className="text-sm italic text-stone-500">“{l.note}”</div>}
                 <div className="font-semibold text-brand-700">{formatTHB(l.unit_price * l.quantity)}</div>
@@ -182,7 +191,7 @@ function PayOption({ active, onClick, icon, label }: { active: boolean; onClick:
   return (
     <button
       onClick={onClick}
-      className={cn("flex flex-col items-center gap-1 rounded-xl border-2 p-3 text-sm font-medium", active ? "border-brand-600 bg-brand-50 text-brand-800" : "border-stone-200")}
+      className={cn("flex flex-col items-center gap-1 rounded-2xl border-2 p-3 text-sm font-medium transition", active ? "border-brand-600 bg-brand-50 text-brand-800" : "border-stone-200")}
     >
       {icon}
       {label}

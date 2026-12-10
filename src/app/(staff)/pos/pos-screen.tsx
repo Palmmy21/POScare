@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Banknote, Minus, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { cn, formatTHB } from "@/lib/utils";
-import type { PublicMenu, PublicProduct } from "@/lib/types";
+import type { PublicMenu, PublicProduct, PublicSize } from "@/lib/types";
 import { posCreateOrder } from "@/actions/orders";
 import { ProductTile } from "@/components/menu/product-tile";
 import { ModifierDialog } from "@/components/menu/modifier-dialog";
@@ -45,8 +45,14 @@ export default function PosScreen({
 
   function tap(p: PublicProduct) {
     if (p.max_servings !== null && cart.qtyOf(p.id) >= p.max_servings) return toast(`${p.name}: วัตถุดิบเหลือพอแค่ ${p.max_servings} ที่`, "error");
-    if (p.modifier_groups.length) setPicking(p);
+    if (p.modifier_groups.length || p.sizes.length) setPicking(p);
     else cart.add(p);
+  }
+
+  function remainingFor(p: PublicProduct | null, s: PublicSize | null) {
+    if (!p) return 0;
+    const max = s ? s.max_servings : p.max_servings;
+    return max == null ? 99 : Math.max(0, max - (s ? cart.qtyOfSize(s.id) : cart.qtyOf(p.id)));
   }
 
   const cashNum = Number(cash || 0);
@@ -123,7 +129,10 @@ export default function PosScreen({
           {cart.lines.map((l) => (
             <div key={l.key} className="flex items-center gap-2 rounded-xl bg-stone-50 p-2">
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{l.name}</div>
+                <div className="flex items-center gap-1.5 truncate font-medium">
+                  {l.name}
+                  {l.size_name && <span className="rounded-md bg-stone-200/70 px-1.5 text-xs font-semibold text-stone-700">{l.size_name}</span>}
+                </div>
                 {(l.modifiers.length > 0 || l.note) && (
                   <div className="truncate text-xs text-stone-500">{[...l.modifiers.map((m) => m.name), l.note].filter(Boolean).join(" · ")}</div>
                 )}
@@ -158,9 +167,9 @@ export default function PosScreen({
       <ModifierDialog
         product={picking}
         onClose={() => setPicking(null)}
-        maxQty={picking?.max_servings != null ? Math.max(0, picking.max_servings - cart.qtyOf(picking.id)) : 99}
-        onAdd={(mods, note, qty) => {
-          cart.add(picking!, mods, note, qty);
+        remaining={(s) => remainingFor(picking, s)}
+        onAdd={(size, mods, note, qty) => {
+          cart.add(picking!, size, mods, note, qty);
           setPicking(null);
         }}
       />

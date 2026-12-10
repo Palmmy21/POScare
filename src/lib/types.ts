@@ -28,6 +28,9 @@ export interface Product {
   sort_order: number;
 }
 
+export interface ProductSize { id: string; store_id: string; product_id: string; name: string; price: number; is_available: boolean; sort_order: number }
+export interface SizeRecipe { id: string; store_id: string; size_id: string; ingredient_id: string; quantity_used: number }
+
 export interface Ingredient {
   id: string;
   store_id: string;
@@ -90,6 +93,7 @@ export interface StockLog {
 
 /* ---------- Public (customer) menu, shape returned by get_public_menu ---------- */
 export interface PublicModifier { id: string; name: string; price_delta: number }
+export interface PublicSize { id: string; name: string; price: number; max_servings: number | null; sold_out: boolean }
 export interface PublicModifierGroup { id: string; name: string; min_select: number; max_select: number; modifiers: PublicModifier[] }
 export interface PublicProduct {
   id: string;
@@ -101,6 +105,7 @@ export interface PublicProduct {
   is_recommended: boolean;
   sold_out: boolean;
   max_servings: number | null;
+  sizes: PublicSize[];
   modifier_groups: PublicModifierGroup[];
 }
 export interface PublicMenu {
@@ -125,8 +130,10 @@ export interface PublicOrder {
 
 /* ---------- Cart (shared by customer app and POS) ---------- */
 export interface CartLine {
-  key: string; // product + modifiers + note
+  key: string; // product + size + modifiers + note
   product_id: string;
+  size_id: string | null;
+  size_name: string | null;
   name: string;
   image_url: string | null;
   unit_price: number;

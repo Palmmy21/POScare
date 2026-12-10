@@ -9,12 +9,14 @@ export function Modal({
   title,
   children,
   className,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
   title?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  footer?: React.ReactNode;
 }) {
   React.useEffect(() => {
     if (!open) return;
@@ -25,20 +27,21 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-stone-950/40 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        className={cn("max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-xl sm:max-w-lg sm:rounded-3xl", className)}
+        className={cn("max-h-[92dvh] w-full animate-sheet-in overflow-y-auto overscroll-contain rounded-t-[28px] bg-white shadow-float sm:max-w-lg sm:rounded-3xl", className)}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-stone-100 bg-white px-5 py-4">
-          <div className="text-lg font-semibold">{title}</div>
-          <button onClick={onClose} className="rounded-full p-2 text-stone-500 hover:bg-stone-100" aria-label="ปิด">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-stone-100 bg-white/90 px-5 py-3.5 backdrop-blur">
+          <div className="min-w-0 truncate text-[17px] font-semibold tracking-tight">{title}</div>
+          <button onClick={onClose} className="-mr-2 rounded-full p-2 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700" aria-label="ปิด">
             <X className="h-5 w-5" />
           </button>
         </div>
         <div className="p-5">{children}</div>
+        {footer && <div className="sticky bottom-0 border-t border-stone-100 bg-white/95 px-5 py-3.5 backdrop-blur">{footer}</div>}
       </div>
     </div>
   );

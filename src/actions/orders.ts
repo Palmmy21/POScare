@@ -9,6 +9,7 @@ const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: 
 
 export interface ItemInput {
   product_id: string;
+  size_id?: string | null;
   quantity: number;
   modifier_ids: string[];
   note?: string;
