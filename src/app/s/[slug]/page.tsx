@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { rpc } from "@/lib/db";
+import { one, rpc } from "@/lib/db";
 import type { PublicMenu } from "@/lib/types";
 import CustomerMenu from "./customer-menu";
 
@@ -18,5 +18,19 @@ export default async function StoreMenuPage({ params, searchParams }: Props) {
   const { t } = await searchParams;
   const menu = await rpc<PublicMenu | null>("get_public_menu", { p_slug: slug });
   if (!menu) notFound();
-  return <CustomerMenu menu={menu} table={t?.slice(0, 30) ?? null} />;
+  return <CustomerMenu menu={menu} table={await resolveTable(slug, t)} />;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Table QR codes carry the table id, so they keep working after a table is renamed.
+ *  Older printed codes carry the name; any other text is used as-is (e.g. "กลับบ้าน"). */
+async function resolveTable(slug: string, t: string | undefined): Promise<string | null> {
+  if (!t) return null;
+  if (!UUID.test(t)) return t.slice(0, 30);
+  const row = await one<{ name: string }>(
+    "select t.name from dining_tables t join stores s on s.id = t.store_id where t.id = $1 and s.slug = $2 and t.is_active",
+    [t, slug.toLowerCase()],
+  );
+  return row?.name ?? null;
 }

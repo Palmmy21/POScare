@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Armchair, BellRing, Check, ChefHat, Clock, Copy, LayoutGrid, List, Move, Pencil, Plus, Receipt, Save, Trash2, Users, X, ArrowRightLeft, Sparkles,
+  Armchair, BellRing, Check, ChefHat, Clock, Copy, LayoutGrid, List, Move, Pencil, Plus, Receipt, Save, Trash2, Users, X, ArrowRightLeft, Sparkles, QrCode,
 } from "lucide-react";
 import { ackOrders, clearTable, fetchBoard, moveTable, saveFloorPlan } from "@/actions/tables";
 import { usePulse } from "@/components/staff/pulse";
@@ -118,6 +118,11 @@ export default function FloorPlan({ initial, promptpayId, canEdit }: { initial: 
             ]}
           />
           {canEdit && (
+            <Link href="/branding#qr-cards" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium shadow-soft hover:bg-stone-50">
+              <QrCode className="h-4 w-4" /> พิมพ์ QR
+            </Link>
+          )}
+          {canEdit && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="h-4 w-4" /> แก้ไขผัง
             </Button>
@@ -165,6 +170,7 @@ export default function FloorPlan({ initial, promptpayId, canEdit }: { initial: 
       </div>
 
       <TableDrawer
+        canQr={canEdit}
         table={open}
         tables={board}
         promptpayId={promptpayId}
@@ -299,7 +305,7 @@ function TableCard({ t, onClick }: { t: BoardTable; onClick: () => void }) {
 
 /* ------------------------------ table drawer ------------------------------ */
 
-function TableDrawer({ table, tables, promptpayId, onClose, onChanged }: { table: BoardTable | null; tables: BoardTable[]; promptpayId: string | null; onClose: () => void; onChanged: () => Promise<void> }) {
+function TableDrawer({ table, tables, promptpayId, canQr, onClose, onChanged }: { table: BoardTable | null; tables: BoardTable[]; promptpayId: string | null; canQr: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
   const toast = useToast();
   const [settling, setSettling] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -351,6 +357,11 @@ function TableDrawer({ table, tables, promptpayId, onClose, onChanged }: { table
                 </Button>
               )}
             </div>
+            {canQr && (
+              <Link href={`/branding?table=${table.id}`} className="flex items-center justify-center gap-1.5 py-1 text-sm font-medium text-stone-600 hover:text-brand-700">
+                <QrCode className="h-4 w-4" /> พิมพ์ / ดาวน์โหลด QR ของ{table.name}
+              </Link>
+            )}
           </div>
         }
       >

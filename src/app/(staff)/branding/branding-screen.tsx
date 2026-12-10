@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Download, ExternalLink, Loader2, Printer, Save } from "lucide-react";
 import { saveBranding } from "@/actions/settings";
@@ -25,14 +26,15 @@ const PATTERNS: { id: QrPattern; label: string }[] = [
 ];
 
 export default function BrandingScreen({
-  store, menuUrl, initialTheme, initialLogo, initialQr, tableNames,
+  store, menuUrl, initialTheme, initialLogo, initialQr, tables, focusTable,
 }: {
   store: { name: string; slug: string };
   menuUrl: string;
   initialTheme: StoreTheme;
   initialLogo: string | null;
   initialQr: QrDesign;
-  tableNames: string[];
+  tables: { id: string; name: string; zone: string | null }[];
+  focusTable: string | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -41,9 +43,16 @@ export default function BrandingScreen({
   const [logoData, setLogoData] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
   const [qr, setQr] = useState(initialQr);
-  const [labels, setLabels] = useState([...(tableNames.length ? tableNames : ["โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4"]), "กลับบ้าน"].join("\n"));
-  const labelList = useMemo(() => labels.split("\n").map((t) => t.trim()).filter(Boolean).slice(0, 80), [labels]);
-  const [previewLabel, setPreviewLabel] = useState(labelList[0] ?? "");
+  // printed cards: tables from the floor plan (QR carries the table id) + free labels such as "กลับบ้าน"
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(focusTable ? [focusTable] : tables.map((t) => t.id)));
+  const [extras, setExtras] = useState(focusTable ? "" : "กลับบ้าน");
+  const cards = useMemo(() => {
+    const fromTables = tables.filter((t) => picked.has(t.id)).map((t) => ({ key: t.id, label: t.name, t: t.id }));
+    const fromExtras = [...new Set(extras.split("\n").map((x) => x.trim()).filter(Boolean))].slice(0, 20).map((x) => ({ key: `x:${x}`, label: x, t: x }));
+    return [...fromTables, ...fromExtras];
+  }, [tables, picked, extras]);
+  const zones = useMemo(() => [...new Set(tables.map((t) => t.zone || "ไม่ระบุโซน"))], [tables]);
+  const [previewKey, setPreviewKey] = useState(cards[0]?.key ?? "");
   const [saving, setSaving] = useState(false);
   const previewRef = useRef<SVGSVGElement>(null);
   const dirty =
@@ -57,8 +66,14 @@ export default function BrandingScreen({
     return () => { alive = false; };
   }, [logoUrl]);
 
-  const label = labelList.includes(previewLabel) ? previewLabel : labelList[0] ?? null;
-  const qrUrl = (l: string | null) => (l ? `${menuUrl}?t=${encodeURIComponent(l)}` : menuUrl);
+  const preview = cards.find((c) => c.key === previewKey) ?? cards[0] ?? null;
+  const label = preview?.label ?? null;
+  const qrUrl = (t: string | null | undefined) => (t ? `${menuUrl}?t=${encodeURIComponent(t)}` : menuUrl);
+  const togglePick = (ids: string[], on: boolean) =>
+    setPicked((p) => { const n = new Set(p); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
+  useEffect(() => {
+    if (focusTable || location.hash === "#qr-cards") document.getElementById("qr-cards")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusTable]);
 
   async function pickLogo(f: File) {
     setLogoBusy(true);
@@ -169,9 +184,9 @@ export default function BrandingScreen({
               </div>
 
               <div>
-                <DecoratedQR ref={previewRef} className="mx-auto w-full max-w-[250px] drop-shadow-lg" url={qrUrl(label)} design={qr} themeColor={theme.primary} storeName={store.name} label={label} logo={logoData} />
-                <Select className="mt-3" value={label ?? ""} onChange={(e) => setPreviewLabel(e.target.value)} aria-label="ดูตัวอย่างโต๊ะ">
-                  {labelList.map((l) => <option key={l}>{l}</option>)}
+                <DecoratedQR ref={previewRef} className="mx-auto w-full max-w-[250px] drop-shadow-lg" url={qrUrl(preview?.t)} design={qr} themeColor={theme.primary} storeName={store.name} label={label} logo={logoData} />
+                <Select className="mt-3" value={preview?.key ?? ""} onChange={(e) => setPreviewKey(e.target.value)} aria-label="ดูตัวอย่างโต๊ะ">
+                  {cards.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                 </Select>
                 <Button variant="outline" className="mt-2 w-full" onClick={download}>
                   <Download className="h-4 w-4" /> ดาวน์โหลด PNG
@@ -179,13 +194,56 @@ export default function BrandingScreen({
               </div>
             </div>
 
-            <div className="mt-6 grid gap-3 border-t border-stone-100 pt-5 sm:grid-cols-[1fr_auto] sm:items-end">
-              <Field label={`ป้ายที่จะพิมพ์ (บรรทัดละ 1) · ${labelList.length} ป้าย`} hint="ดึงชื่อจากผังโต๊ะ เพิ่ม/ลบได้ เช่น กลับบ้าน, เคาน์เตอร์">
-                <Textarea rows={4} value={labels} onChange={(e) => setLabels(e.target.value)} />
-              </Field>
-              <Button variant="outline" onClick={() => window.print()} disabled={!labelList.length}>
-                <Printer className="h-4 w-4" /> พิมพ์ทุกป้าย
-              </Button>
+            <div id="qr-cards" className="mt-6 scroll-mt-4 border-t border-stone-100 pt-5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold">เลือกโต๊ะที่จะพิมพ์ · {cards.length} ป้าย</div>
+                  <div className="text-xs text-stone-500">ดึงจากผังโต๊ะอัตโนมัติ QR ผูกกับโต๊ะ เปลี่ยนชื่อโต๊ะภายหลังป้ายเดิมก็ยังใช้ได้</div>
+                </div>
+                <Link href="/tables" className="text-sm font-medium text-brand-700 hover:underline">แก้ไขผังโต๊ะ →</Link>
+              </div>
+              {tables.length === 0 ? (
+                <Link href="/tables" className="block rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                  ยังไม่มีโต๊ะในผัง — ไปสร้างโต๊ะที่หน้า “ผังโต๊ะ” ก่อน แล้วกลับมาพิมพ์ QR
+                </Link>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex gap-2 text-xs">
+                    <button type="button" className="rounded-full bg-stone-100 px-3 py-1 font-medium hover:bg-stone-200" onClick={() => togglePick(tables.map((t) => t.id), true)}>เลือกทั้งหมด</button>
+                    <button type="button" className="rounded-full bg-stone-100 px-3 py-1 font-medium hover:bg-stone-200" onClick={() => togglePick(tables.map((t) => t.id), false)}>ไม่เลือกเลย</button>
+                  </div>
+                  {zones.map((z) => {
+                    const zt = tables.filter((t) => (t.zone || "ไม่ระบุโซน") === z);
+                    const all = zt.every((t) => picked.has(t.id));
+                    return (
+                      <div key={z}>
+                        <button type="button" className="mb-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500" onClick={() => togglePick(zt.map((t) => t.id), !all)}>
+                          <span className={cn("flex h-4 w-4 items-center justify-center rounded border", all ? "border-brand-600 bg-brand-600 text-white" : "border-stone-300")}>{all && <Check className="h-3 w-3" />}</span>
+                          {z}
+                        </button>
+                        <div className="flex flex-wrap gap-1.5">
+                          {zt.map((t) => {
+                            const on = picked.has(t.id);
+                            return (
+                              <button key={t.id} type="button" onClick={() => togglePick([t.id], !on)} className={cn("inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-sm font-medium ring-1 transition", on ? "bg-brand-50 text-brand-800 ring-brand-300" : "bg-white text-stone-500 ring-stone-200")}>
+                                {on && <Check className="h-3.5 w-3.5" />}{t.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                <Field label="ป้ายเพิ่มเติมที่ไม่ใช่โต๊ะ (บรรทัดละ 1)" hint="เช่น กลับบ้าน, เคาน์เตอร์ — ลูกค้าจะเห็นชื่อนี้ตอนสั่ง">
+                  <Textarea rows={2} value={extras} onChange={(e) => setExtras(e.target.value)} />
+                </Field>
+                <Button onClick={() => window.print()} disabled={!cards.length}>
+                  <Printer className="h-4 w-4" /> พิมพ์ {cards.length} ป้าย
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -205,9 +263,9 @@ export default function BrandingScreen({
       {/* printable sheet: two cards per A4 page */}
       <div className="hidden print:block">
         <div className="grid grid-cols-2 gap-[8mm]">
-          {labelList.map((l) => (
-            <div key={l} className="break-inside-avoid">
-              <DecoratedQR className="w-full" url={qrUrl(l)} design={qr} themeColor={theme.primary} storeName={store.name} label={l} logo={logoData} />
+          {cards.map((c) => (
+            <div key={c.key} className="break-inside-avoid">
+              <DecoratedQR className="w-full" url={qrUrl(c.t)} design={qr} themeColor={theme.primary} storeName={store.name} label={c.label} logo={logoData} />
             </div>
           ))}
         </div>
