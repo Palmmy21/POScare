@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { playNewOrderChime, unlockAudio } from "@/lib/sound";
+import { audioReady, playNewOrderChime, unlockAudio } from "@/lib/sound";
 import type { Pulse } from "@/lib/types";
 
 /**
@@ -17,6 +17,8 @@ type Ctx = {
   askNotify: () => void;
   /** bumps whenever new orders arrive, so pages can reload their own data */
   tick: number;
+  /** sound is on but the browser has not allowed audio yet: one tap anywhere fixes it */
+  needsTap: boolean;
 };
 
 const EMPTY: Pulse = { unseen: [], pending_payment: 0, open_tabs: 0, low_stock: 0 };
@@ -28,6 +30,7 @@ const PulseCtx = React.createContext<Ctx>({
   notify: "unsupported",
   askNotify: () => {},
   tick: 0,
+  needsTap: false,
 });
 export const usePulse = () => React.useContext(PulseCtx);
 
@@ -37,6 +40,7 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
   const [sound, setSoundState] = React.useState(true);
   const [notify, setNotify] = React.useState<Ctx["notify"]>("unsupported");
   const [tick, setTick] = React.useState(0);
+  const [needsTap, setNeedsTap] = React.useState(false);
   const known = React.useRef<Set<string> | null>(null);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
@@ -47,10 +51,18 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
     else if (isIOS() && !isStandalone()) setNotify("ios-install");
     // a service worker is needed for notifications on iPhone home-screen apps and Android Chrome
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-    // browsers only allow audio after a gesture: unlock on the first tap anywhere
-    const unlock = () => unlockAudio();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    return () => window.removeEventListener("pointerdown", unlock);
+    // browsers only allow audio after a gesture, and iPhone suspends it again after the screen locks:
+    // resume on every tap anywhere
+    const unlock = () => {
+      unlockAudio();
+      setTimeout(() => setNeedsTap(!audioReady()), 300);
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
   }, []);
 
   const setSound = React.useCallback((v: boolean) => {
@@ -95,6 +107,7 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
     }
     known.current = new Set(ids);
     setPulse(next);
+    setNeedsTap(soundRef.current && !audioReady());
   }, [router]);
 
   // poll: every 4s while visible, every 15s in the background (so a hidden tablet still alerts)
@@ -126,6 +139,16 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
 
   // flashing tab title while there are unseen orders
   const unseen = pulse.unseen.length;
+
+  // keep ringing every 20s until someone taps "รับออเดอร์" — one chime is easy to miss in a busy kitchen
+  React.useEffect(() => {
+    if (!unseen || !sound) return;
+    const t = setInterval(() => {
+      playNewOrderChime();
+      navigator.vibrate?.([200, 100, 200]);
+    }, 20000);
+    return () => clearInterval(t);
+  }, [unseen, sound]);
   React.useEffect(() => {
     if (!unseen) return;
     const base = document.title.replace(/^\(\d+\) .*? · /, "");
@@ -140,7 +163,10 @@ export function PulseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [unseen]);
 
-  const value = React.useMemo(() => ({ pulse, refresh, sound, setSound, notify, askNotify, tick }), [pulse, refresh, sound, setSound, notify, askNotify, tick]);
+  const value = React.useMemo(
+    () => ({ pulse, refresh, sound, setSound, notify, askNotify, tick, needsTap: sound && needsTap }),
+    [pulse, refresh, sound, setSound, notify, askNotify, tick, needsTap],
+  );
   return <PulseCtx.Provider value={value}>{children}</PulseCtx.Provider>;
 }
 

@@ -5,6 +5,7 @@ import { RecipeSheet } from "./recipe-sheet";
 import { confirmPayment, fetchQueue, setOrderStatus, voidOrder } from "@/actions/orders";
 import { ackOrders } from "@/actions/tables";
 import { usePolling } from "@/lib/use-polling";
+import { callAction } from "@/lib/call-action";
 import { usePulse } from "@/components/staff/pulse";
 import { SettleDialog } from "@/components/staff/settle-dialog";
 import { cn, formatTHB, formatTime } from "@/lib/utils";
@@ -28,7 +29,7 @@ const VOID_REASONS = ["ลูกค้ายกเลิก", "ไม่ได�
 
 export default function QueueBoard({ initial, promptpayId }: { initial: Queue; promptpayId: string | null }) {
   const toast = useToast();
-  const { sound, setSound, tick, refresh: refreshPulse } = usePulse();
+  const { sound, setSound, tick, refresh: refreshPulse, needsTap } = usePulse();
   const [queue, setQueue] = useState(initial);
   const [paying, setPaying] = useState<Order[] | null>(null);
   const [voiding, setVoiding] = useState<Order | null>(null);
@@ -49,7 +50,7 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
 
   async function run(id: string, fn: () => Promise<{ ok: boolean; error?: string }>, okMsg?: string) {
     setBusy(id);
-    const res = await fn();
+    const res = await callAction(fn);
     setBusy(null);
     if (!res.ok) toast(res.error ?? "ผิดพลาด", "error");
     else if (okMsg) toast(okMsg);
@@ -70,6 +71,12 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
           <span className="hidden sm:inline">{sound ? "เสียงเตือนเปิด" : "เปิดเสียงเตือน"}</span>
         </Button>
       </header>
+
+      {needsTap && (
+        <button type="button" onClick={() => setSound(true)} className="flex items-center gap-2 border-b border-amber-200 bg-amber-100 px-4 py-2 text-left text-sm font-medium text-amber-900">
+          <BellRing className="h-4 w-4 shrink-0" /> แตะตรงนี้ 1 ครั้งเพื่อเปิดเสียงเตือนออเดอร์ใหม่ (มือถือบล็อกเสียงจนกว่าจะแตะหน้าจอ)
+        </button>
+      )}
 
       {unpaid.length > 0 && (
         <div className="border-b border-amber-200 bg-amber-50 px-3 py-2">
@@ -238,7 +245,7 @@ const elapsed = (m: number) => (m < 60 ? `${m} นาที` : m < 1440 ? `${Mat
 function OrderCard({ order: o, children }: { order: Order; children: React.ReactNode }) {
   const mins = Math.floor((Date.now() - new Date(o.created_at).getTime()) / 60000);
   return (
-    <div className={cn("rounded-xl border bg-white p-3 shadow-sm", !o.seen_at ? "border-red-400 ring-2 ring-red-400/60" : "border-stone-200")}>
+    <div data-unseen={!o.seen_at || undefined} className={cn("scroll-mt-3 rounded-xl border bg-white p-3 shadow-sm", !o.seen_at ? "border-red-400 ring-2 ring-red-400/60" : "border-stone-200")}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-2xl font-black leading-none">#{o.order_number}</div>

@@ -7,6 +7,7 @@ import { useCart } from "@/lib/cart";
 import { cn, formatTHB } from "@/lib/utils";
 import type { PublicMenu, PublicProduct, PublicSize } from "@/lib/types";
 import { posCreateOrder } from "@/actions/orders";
+import { callAction } from "@/lib/call-action";
 import { ProductTile } from "@/components/menu/product-tile";
 import { ModifierDialog } from "@/components/menu/modifier-dialog";
 import { CategoryBar } from "@/components/menu/category-bar";
@@ -35,7 +36,7 @@ export default function PosScreen({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const cart = useCart();
+  const cart = useCart("poscare:pos-cart");
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
   const [picking, setPicking] = useState<PublicProduct | null>(null);
@@ -81,14 +82,14 @@ export default function PosScreen({
   async function pay(method: "CASH" | "PROMPTPAY" | "LATER") {
     setBusy(true);
     const later = method === "LATER";
-    const res = await posCreateOrder({
+    const res = await callAction(() => posCreateOrder({
       items: cart.toItems(),
       payment_method: later ? null : method,
       pay_later: later,
       cash_received: method === "CASH" ? cashNum || cart.total : null,
       table_id: tableId,
       customer,
-    });
+    }));
     setBusy(false);
     if (!res.ok) return toast(res.error, "error");
     setReceipt({ order_number: res.data.order_number, total: Number(res.data.total_amount), change: res.data.change_amount, later, table: tableName });
@@ -279,13 +280,22 @@ export default function PosScreen({
         }}
       />
 
-      <Modal open={checkout === "CASH"} onClose={() => setCheckout(null)} title="รับเงินสด">
+      <Modal
+        open={checkout === "CASH"}
+        onClose={() => setCheckout(null)}
+        title="รับเงินสด"
+        footer={
+          <Button size="xl" variant="success" className="w-full" disabled={busy || (!!cash && change < 0)} onClick={() => pay("CASH")}>
+            {busy ? "กำลังบันทึก…" : "ยืนยันรับเงิน & ส่งเข้าครัว"}
+          </Button>
+        }
+      >
         <div className="space-y-4">
           <div className="flex justify-between text-lg">
             <span>ยอดที่ต้องชำระ</span>
             <b className="text-2xl">{formatTHB(cart.total)}</b>
           </div>
-          <Input inputMode="decimal" className="h-16 text-center text-3xl font-bold" placeholder="รับเงินมา" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^0-9.]/g, ""))} autoFocus />
+          <Input inputMode="decimal" className="h-16 text-center text-3xl font-bold" placeholder="รับเงินมา" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^0-9.]/g, ""))} />
           <div className="grid grid-cols-4 gap-2">
             {quickCash.map((v) => (
               <Button key={v} variant="outline" size="lg" onClick={() => setCash(String(v))}>
@@ -297,9 +307,6 @@ export default function PosScreen({
             <div className="text-sm">เงินทอน</div>
             <div className="text-4xl font-black">{cash ? (change < 0 ? `ขาด ${formatTHB(-change)}` : formatTHB(change)) : formatTHB(0)}</div>
           </div>
-          <Button size="xl" variant="success" className="w-full" disabled={busy || (!!cash && change < 0)} onClick={() => pay("CASH")}>
-            {busy ? "กำลังบันทึก…" : "ยืนยันรับเงิน & ส่งเข้าครัว"}
-          </Button>
         </div>
       </Modal>
 

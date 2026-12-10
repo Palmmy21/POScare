@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CartLine, PublicModifier, PublicProduct, PublicSize } from "@/lib/types";
 import type { ItemInput } from "@/actions/orders";
 
@@ -7,8 +7,25 @@ export function lineKey(productId: string, sizeId: string | null, mods: PublicMo
   return [productId, sizeId ?? "", ...mods.map((m) => m.id).sort(), note.trim()].join("|");
 }
 
-export function useCart() {
+/** `storageKey` keeps the cart in sessionStorage so a reload (e.g. after an app update) does not lose the bill. */
+export function useCart(storageKey?: string) {
   const [lines, setLines] = useState<CartLine[]>([]);
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+      if (Array.isArray(saved) && saved.length) setLines(saved);
+    } catch {
+      /* ignore broken storage */
+    }
+    loaded.current = true;
+  }, [storageKey]);
+  useEffect(() => {
+    if (!storageKey || !loaded.current) return;
+    if (lines.length) sessionStorage.setItem(storageKey, JSON.stringify(lines));
+    else sessionStorage.removeItem(storageKey);
+  }, [storageKey, lines]);
 
   const add = useCallback((p: PublicProduct, size: PublicSize | null = null, mods: PublicModifier[] = [], note = "", qty = 1) => {
     const key = lineKey(p.id, size?.id ?? null, mods, note);

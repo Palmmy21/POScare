@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Banknote, QrCode } from "lucide-react";
 import { settleOrders } from "@/actions/tables";
+import { callAction } from "@/lib/call-action";
 import { cn, formatTHB } from "@/lib/utils";
 import type { PaymentMethod } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ export function SettleDialog({
 
   async function submit() {
     setBusy(true);
-    const res = await settleOrders({ orderIds, method, cashReceived: method === "CASH" ? cashNum || total : null });
+    const res = await callAction(() => settleOrders({ orderIds, method, cashReceived: method === "CASH" ? cashNum || total : null }));
     setBusy(false);
     if (!res.ok) return toast(res.error, "error");
     toast(method === "CASH" && res.data.change_amount ? `รับเงินแล้ว · ทอน ${formatTHB(res.data.change_amount)}` : "รับชำระเงินแล้ว");

@@ -33,6 +33,7 @@ function useBadges() {
   const { pulse } = usePulse();
   return (href: string): { n: number; alarm?: boolean } | null => {
     if (href === "/tables" && pulse.unseen.length) return { n: pulse.unseen.length, alarm: true };
+    if (href === "/orders" && pulse.unseen.length) return { n: pulse.unseen.length, alarm: true };
     if (href === "/orders" && pulse.pending_payment) return { n: pulse.pending_payment };
     if (href === "/inventory" && pulse.low_stock) return { n: pulse.low_stock };
     return null;
@@ -255,7 +256,11 @@ function AlertBanner() {
   return (
     <div role="alert" className="no-print z-20 flex shrink-0 animate-alarm items-center gap-3 bg-red-600 px-3 py-2 text-white shadow-lift">
       <BellRing className="h-6 w-6 shrink-0 animate-ring" />
-      <button className="min-w-0 flex-1 text-left" onClick={() => router.push(path === "/tables" ? "/orders" : "/tables")}>
+      <button className="min-w-0 flex-1 text-left" onClick={() => {
+          // already on the queue: jump to the first new card instead of leaving the page
+          if (path === "/orders") document.querySelector("[data-unseen]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          else router.push(path === "/tables" ? "/orders" : "/tables");
+        }}>
         <div className="text-[15px] font-bold leading-tight">
           ออเดอร์ใหม่ {list.length} รายการ <span className="font-medium opacity-90">· {formatTHB(total)}</span>
         </div>

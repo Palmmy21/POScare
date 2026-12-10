@@ -15,6 +15,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { SettleDialog } from "@/components/staff/settle-dialog";
+import { callAction } from "@/lib/call-action";
 import { TablePicker } from "@/components/staff/table-picker";
 
 const SIZE: Record<TableShape, { w: number; h: number }> = { square: { w: 2, h: 2 }, round: { w: 2, h: 2 }, rect: { w: 3, h: 2 } };
@@ -318,7 +319,7 @@ function TableDrawer({ table, tables, promptpayId, canQr, onClose, onChanged }: 
 
   async function act(fn: () => Promise<{ ok: boolean; error?: string }>, msg: string) {
     setBusy(true);
-    const r = await fn();
+    const r = await callAction(fn);
     setBusy(false);
     if (!r.ok) return toast(r.error ?? "ผิดพลาด", "error");
     toast(msg);
