@@ -3,15 +3,13 @@ import { UtensilsCrossed } from "lucide-react";
 import { cn, formatTHB } from "@/lib/utils";
 import type { PublicProduct } from "@/lib/types";
 
-const PALETTE = ["from-orange-100 to-amber-50", "from-rose-100 to-orange-50", "from-amber-100 to-yellow-50", "from-lime-100 to-emerald-50", "from-sky-100 to-cyan-50"];
-
 export function ProductImage({ product, className }: { product: Pick<PublicProduct, "name" | "image_url">; className?: string }) {
   if (product.image_url) return <img src={product.image_url} alt={product.name} loading="lazy" className={cn("h-full w-full object-cover", className)} />;
-  const tone = PALETTE[[...product.name].reduce((s, c) => s + c.charCodeAt(0), 0) % PALETTE.length];
+  // no photo: a quiet tile with the dish's initial, so the grid stays calm
   return (
-    <div className={cn("relative flex h-full w-full items-center justify-center bg-gradient-to-br text-stone-500", tone, className)}>
-      <span className="text-[2.2em] font-bold text-stone-900/25">{[...product.name.replace(/^[เแโใไ]/, "")][0]}</span>
-      <UtensilsCrossed className="absolute bottom-2 right-2 h-3.5 w-3.5 opacity-25" />
+    <div className={cn("relative flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-50 to-amber-100/70", className)} aria-hidden>
+      <span className="text-[2em] font-bold text-brand-300/80">{[...product.name.replace(/^[เแโใไ]/, "")][0]}</span>
+      <UtensilsCrossed className="absolute bottom-[8%] left-[8%] h-3.5 w-3.5 text-brand-300/70" strokeWidth={1.75} />
     </div>
   );
 }
@@ -56,7 +54,7 @@ export function ProductTile({
           </div>
         )}
         {product.is_recommended && !soldOut && (
-          <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-brand-700 shadow-soft">★ แนะนำ</span>
+          <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-brand-700 shadow-soft">แนะนำ</span>
         )}
         {inCart > 0 && (
           <span className="tabular absolute right-2 top-2 flex h-7 min-w-7 items-center justify-center rounded-full bg-brand-600 px-2 text-sm font-bold text-white shadow-lift">

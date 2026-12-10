@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChefHat, Clock, BellRing, XCircle } from "lucide-react";
+import { ArrowLeft, Check, ChefHat, Clock, BellRing, XCircle } from "lucide-react";
 import { getPublicOrder } from "@/actions/orders";
 import { usePolling } from "@/lib/use-polling";
 import { cn, formatTHB, formatTime } from "@/lib/utils";
@@ -80,7 +80,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
             })}
           </div>
         )}
-        {order.status === "READY" && <div className="mt-5 text-xl font-bold text-emerald-700">🎉 อาหารพร้อมแล้ว! รับที่เคาน์เตอร์ได้เลย</div>}
+        {order.status === "READY" && <div className="mt-5 text-xl font-bold text-emerald-700">อาหารพร้อมแล้ว รับที่เคาน์เตอร์ได้เลย</div>}
       </Card>
 
       {order.status === "PENDING" && (
@@ -104,7 +104,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
 
       <Card className="mt-4 p-5">
         <div className="mb-2 font-semibold">รายการอาหาร</div>
-        <ul className="divide-y">
+        <ul className="divide-y divide-stone-100">
           {order.items.map((it, i) => (
             <li key={i} className="flex justify-between gap-3 py-2">
               <div>
@@ -118,7 +118,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex justify-between border-t pt-3 text-lg font-bold">
+        <div className="tabular mt-2 flex justify-between border-t border-stone-200 pt-3 text-lg font-bold">
           <span>รวม</span>
           <span>{formatTHB(order.total_amount)}</span>
         </div>
@@ -126,7 +126,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
 
       <div className="mt-6 text-center">
         <Link href={`/s/${order.store.slug}`} className="font-medium text-brand-700 hover:underline">
-          ← สั่งเพิ่ม
+          <ArrowLeft className="mr-1 inline h-4 w-4" /> สั่งเพิ่ม
         </Link>
       </div>
     </div>

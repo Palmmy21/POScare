@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle, ChevronDown, FlaskConical, ImagePlus, Layers, Pencil, Plus, Search, Tag, Trash2, TrendingUp, UtensilsCrossed, X,
+  AlertTriangle, Check, ChevronDown, FlaskConical, ImagePlus, Layers, Pencil, Plus, Search, Tag, Trash2, TrendingUp, UtensilsCrossed, X,
 } from "lucide-react";
 import {
   deleteCategory, deleteModifierGroup, deleteProduct, saveCategory, saveModifierGroup, saveProduct, toggleProductAvailable, uploadImage,
@@ -697,7 +697,7 @@ function ProductForm({
                     onClick={() => set("modifier_group_ids", on ? p.modifier_group_ids.filter((x) => x !== g.id) : [...p.modifier_group_ids, g.id])}
                     className={cn("rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition", on ? "bg-brand-50 text-brand-800 ring-brand-400" : "bg-white text-stone-600 ring-stone-200 hover:ring-stone-300")}
                   >
-                    {on ? "✓ " : "+ "}
+                    {on ? <Check className="mr-1 inline h-3.5 w-3.5" /> : <Plus className="mr-1 inline h-3.5 w-3.5" />}
                     {g.name}
                   </button>
                 );

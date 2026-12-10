@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Toast = { id: number; text: string; tone: "ok" | "error" | "info" };
@@ -26,7 +27,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               t.tone === "info" && "bg-stone-800/95",
             )}
           >
-            {t.tone === "ok" && <span className="mr-1.5 text-emerald-400">✓</span>}
+            {t.tone === "ok" && <Check className="mr-1.5 inline h-4 w-4 text-emerald-400" />}
             {t.text}
           </div>
         ))}

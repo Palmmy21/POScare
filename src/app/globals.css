@@ -35,6 +35,11 @@
   }
 }
 
+/* Tailwind v4 defaults borders to currentColor (near-black); keep plain borders and dividers light */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-stone-200, currentColor); }
+}
+
 html,
 body {
   background: #f5f5f4;

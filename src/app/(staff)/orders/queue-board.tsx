@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Bell, BellOff, QrCode, Store, Banknote, ChefHat, CheckCheck, BellRing, XCircle } from "lucide-react";
+import { Bell, BellOff, QrCode, Store, Banknote, ChefHat, CheckCheck, BellRing, XCircle, StickyNote } from "lucide-react";
 import { confirmPayment, fetchQueue, setOrderStatus, voidOrder } from "@/actions/orders";
 import { usePolling } from "@/lib/use-polling";
 import { playNewOrderChime, unlockAudio } from "@/lib/sound";
@@ -247,7 +247,7 @@ function OrderCard({ order: o, children }: { order: Order; children: React.React
           </li>
         ))}
       </ul>
-      {o.customer_note && <p className="mb-2 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">📝 {o.customer_note}</p>}
+      {o.customer_note && <p className="mb-2 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900"><StickyNote className="mr-1 inline h-3.5 w-3.5" />{o.customer_note}</p>}
       {children}
     </div>
   );
