@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGrid, ListOrdered, Package, UtensilsCrossed, BarChart3, Settings, LogOut } from "lucide-react";
@@ -17,8 +18,15 @@ const ITEMS = [
 
 export function StaffNav({ storeName, role, email, lowStock }: { storeName: string; role: MemberRole; email: string; lowStock: number }) {
   const path = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  // phones: the nav scrolls sideways — keep the current page's tab in view
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && el && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: el.offsetLeft - nav.clientWidth / 2 + el.clientWidth / 2 });
+  }, [path]);
   return (
-    <nav className="no-print sticky top-0 z-30 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200/80 bg-white/90 h-[60px] px-2 py-1 backdrop-blur md:h-dvh md:w-[88px] md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-2 md:py-4">
+    <nav ref={navRef} className="no-print sticky top-0 z-30 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-stone-200/80 bg-white/90 h-[60px] px-2 py-1 backdrop-blur md:h-dvh md:w-[88px] md:flex-col md:overflow-visible md:border-b-0 md:border-r md:px-2 md:py-4">
       <div className="mr-2 flex shrink-0 items-center gap-2 md:mb-3 md:mr-0 md:flex-col" title={`${storeName} · ${email}`}>
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white shadow-lift shadow-brand-600/30">PC</div>
         <div className="hidden max-w-20 truncate text-[11px] font-semibold text-stone-700 sm:block">{storeName}</div>
@@ -30,6 +38,7 @@ export function StaffNav({ storeName, role, email, lowStock }: { storeName: stri
           <Link
             key={item.href}
             href={item.href}
+            aria-current={active ? "page" : undefined}
             className={cn(
               "group relative flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-1.5 py-0.5 text-[10px] font-medium transition md:w-full md:gap-1 md:px-3 md:py-2 md:text-[11px]",
               active ? "text-brand-700" : "text-stone-500 hover:text-stone-900",

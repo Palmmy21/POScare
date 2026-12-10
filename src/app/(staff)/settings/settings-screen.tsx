@@ -41,7 +41,7 @@ export default function SettingsScreen({
         </div>
       )}
 
-      <div className="no-print grid gap-4 lg:grid-cols-2">
+      <div className="no-print grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>ข้อมูลร้าน</CardTitle></CardHeader>
           <CardContent className="space-y-4">
