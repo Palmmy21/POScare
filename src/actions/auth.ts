@@ -58,7 +58,7 @@ export async function sendSignupOtp(rawPhone: string): Promise<{ error?: string;
   );
   if (smsMode() === "test") return { cooldown: 60, testCode: code };
   try {
-    await sendSms(phone, `รหัสยืนยัน POS Care ของคุณคือ ${code} (ใช้ได้ ${OTP_TTL_MIN} นาที) ห้ามบอกรหัสนี้กับผู้อื่น`);
+    await sendSms(phone, `รหัสยืนยัน CareVix ของคุณคือ ${code} (ใช้ได้ ${OTP_TTL_MIN} นาที) ห้ามบอกรหัสนี้กับผู้อื่น`);
   } catch (e) {
     console.error("[otp] sms failed", e);
     await query("delete from phone_otps where id = $1", [row!.id]);

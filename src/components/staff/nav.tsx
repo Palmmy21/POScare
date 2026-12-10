@@ -74,7 +74,7 @@ function Shell({ storeName, role, email, children }: { storeName: string; role: 
       <nav className="no-print hidden w-[92px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-stone-200/80 bg-white px-2 py-3 no-scrollbar md:flex">
         <div className="mb-2 flex flex-col items-center gap-1" title={`${storeName} · ${email}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="POS Care" width={44} height={44} className="h-11 w-11 object-contain" />
+          <img src="/logo.png" alt="CareVix" width={44} height={44} className="h-11 w-11 object-contain" />
           <div className="max-w-[80px] truncate text-[11px] font-semibold text-stone-700">{storeName}</div>
         </div>
         {items.map((item) => {
@@ -108,10 +108,10 @@ function Shell({ storeName, role, email, children }: { storeName: string; role: 
       {/* ---------- phone top bar ---------- */}
       <header className="no-print flex h-[52px] shrink-0 items-center gap-2 border-b border-stone-200/80 bg-white/95 px-3 backdrop-blur md:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="POS Care" width={32} height={32} className="h-8 w-8 object-contain" />
+        <img src="/logo.png" alt="CareVix" width={32} height={32} className="h-8 w-8 object-contain" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-bold leading-tight">{storeName}</div>
-          <div className="truncate text-[11px] leading-tight text-stone-500">{items.find((i) => isActive(path, i.href))?.label ?? "POS Care"}</div>
+          <div className="truncate text-[11px] leading-tight text-stone-500">{items.find((i) => isActive(path, i.href))?.label ?? "CareVix"}</div>
         </div>
         <BellButton />
       </header>
@@ -226,7 +226,7 @@ export function NotifySettings({ sound, setSound, notify, askNotify }: { sound: 
           <ol className="list-decimal space-y-0.5 pl-5">
             <li>กดปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น) ใน Safari</li>
             <li>เลือก <b>เพิ่มไปยังหน้าจอโฮม</b></li>
-            <li>เปิด POS Care จากไอคอนบนหน้าจอโฮม แล้วกลับมากดเปิดแจ้งเตือนที่นี่</li>
+            <li>เปิด CareVix จากไอคอนบนหน้าจอโฮม แล้วกลับมากดเปิดแจ้งเตือนที่นี่</li>
           </ol>
           <p className="mt-1 text-xs text-sky-800">ต้องเป็น iOS 16.4 ขึ้นไป</p>
         </div>

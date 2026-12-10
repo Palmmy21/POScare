@@ -167,7 +167,7 @@ export default function OnboardingWizard({ start, resumeAtStore = false }: { sta
       {/* progress */}
       <div className="mb-5 flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="POS Care" width={40} height={40} className="h-10 w-10 object-contain" />
+        <img src="/logo.png" alt="CareVix" width={40} height={40} className="h-10 w-10 object-contain" />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-stone-500">ขั้นที่ {idx + 1} จาก {steps.length}</div>
           <div className="font-semibold">{steps[idx].label}</div>

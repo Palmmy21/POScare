@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "POS Care",
-    short_name: "POS Care",
+    name: "CareVix POS",
+    short_name: "CareVix",
     description: "ระบบหน้าร้าน สั่งผ่าน QR และบริหารต้นทุนร้านอาหาร",
     start_url: "/pos",
     scope: "/",

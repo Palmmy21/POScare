@@ -1,4 +1,4 @@
-# POS Care
+# CareVix POS
 
 Restaurant POS + QR ordering + floor plan + pay-first / pay-later bills + recipe-level costing + stock (with AI receipt OCR) + P&L + CRM. Next.js 15 (App Router) · Tailwind · **Neon Postgres** · Recharts · PromptPay QR.
 

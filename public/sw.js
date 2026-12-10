@@ -1,4 +1,4 @@
-// POS Care service worker: shows new-order notifications (required on iPhone home-screen apps)
+// CareVix service worker: shows new-order notifications (required on iPhone home-screen apps)
 // and brings the app to the front when one is tapped. No caching — the app always loads fresh.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

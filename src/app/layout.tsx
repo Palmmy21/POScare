@@ -10,9 +10,9 @@ const thai = IBM_Plex_Sans_Thai({
 });
 
 export const metadata: Metadata = {
-  title: { default: "POS Care", template: "%s · POS Care" },
+  title: { default: "CareVix POS", template: "%s · CareVix" },
   description: "ระบบหน้าร้าน สั่งผ่าน QR และบริหารต้นทุนร้านอาหาร",
-  appleWebApp: { capable: true, title: "POS Care", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "CareVix", statusBarStyle: "default" },
   icons: { icon: [{ url: "/favicon.png", sizes: "48x48" }, { url: "/icon-192.png", sizes: "192x192" }], apple: "/apple-touch-icon.png" },
 };
 

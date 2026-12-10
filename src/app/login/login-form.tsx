@@ -34,8 +34,8 @@ export default function LoginForm({ demo }: { demo: { email: string; password: s
     <Card className="w-full max-w-sm p-7 sm:p-8">
       <div className="mb-6 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="POS Care" width={64} height={64} className="mx-auto mb-3 h-16 w-16 object-contain drop-shadow-sm" />
-        <h1 className="text-2xl font-bold">POS Care</h1>
+        <img src="/logo.png" alt="CareVix" width={64} height={64} className="mx-auto mb-3 h-16 w-16 object-contain drop-shadow-sm" />
+        <h1 className="text-2xl font-bold">CareVix</h1>
         <p className="text-sm text-stone-500">เข้าสู่ระบบสำหรับพนักงาน / เจ้าของร้าน</p>
       </div>
       <form onSubmit={submit} className="space-y-4">
