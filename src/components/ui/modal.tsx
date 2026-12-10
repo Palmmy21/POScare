@@ -41,7 +41,7 @@ export function Modal({
           </button>
         </div>
         <div className="p-5">{children}</div>
-        {footer && <div className="sticky bottom-0 border-t border-stone-100 bg-white/95 px-5 py-3.5 backdrop-blur">{footer}</div>}
+        {footer && <div className="sticky bottom-0 border-t border-stone-100 bg-white/95 px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur">{footer}</div>}
       </div>
     </div>
   );

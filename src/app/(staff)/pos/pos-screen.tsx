@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Banknote, Minus, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Banknote, ChevronUp, Minus, Plus, QrCode, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { cn, formatTHB } from "@/lib/utils";
 import type { PublicMenu, PublicProduct, PublicSize } from "@/lib/types";
@@ -35,6 +35,7 @@ export default function PosScreen({
   const [cash, setCash] = useState("");
   const [table, setTable] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [receipt, setReceipt] = useState<{ order_number: string; total: number; change: number | null } | null>(null);
 
   const products = useMemo(() => {
@@ -77,13 +78,51 @@ export default function PosScreen({
     router.refresh(); // refresh stock-based availability
   }
 
+  const cartLines = (
+    <>
+      {cart.lines.length === 0 && <p className="py-10 text-center text-stone-400">แตะเมนูเพื่อเพิ่มลงบิล</p>}
+      {cart.lines.map((l) => (
+        <div key={l.key} className="flex items-center gap-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-100">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 truncate font-medium">
+              <span className="truncate">{l.name}</span>
+              {l.size_name && <span className="shrink-0 rounded-md bg-stone-200/70 px-1.5 text-xs font-semibold text-stone-700">{l.size_name}</span>}
+            </div>
+            {(l.modifiers.length > 0 || l.note) && (
+              <div className="truncate text-xs text-stone-500">{[...l.modifiers.map((m) => m.name), l.note].filter(Boolean).join(" · ")}</div>
+            )}
+            <div className="tabular text-sm font-semibold text-brand-700">{formatTHB(l.unit_price * l.quantity)}</div>
+          </div>
+          <button type="button" aria-label="ลด" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-stone-200 active:bg-stone-100" onClick={() => cart.setQty(l.key, l.quantity - 1)}>
+            <Minus className="h-4 w-4" />
+          </button>
+          <span className="tabular w-6 text-center text-lg font-bold">{l.quantity}</span>
+          <button type="button" aria-label="เพิ่ม" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-stone-200 active:bg-stone-100" onClick={() => cart.setQty(l.key, l.quantity + 1)}>
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+      ))}
+    </>
+  );
+
+  const payButtons = (size: "lg" | "xl") => (
+    <div className="grid grid-cols-2 gap-2">
+      <Button size={size} variant="success" disabled={!cart.count} onClick={() => { setCartOpen(false); setCheckout("CASH"); }}>
+        <Banknote className="h-5 w-5" /> เงินสด
+      </Button>
+      <Button size={size} disabled={!cart.count || !promptpayId} onClick={() => { setCartOpen(false); setCheckout("PROMPTPAY"); }} title={!promptpayId ? "ตั้งค่า PromptPay ในหน้า ตั้งค่า" : ""}>
+        <QrCode className="h-5 w-5" /> PromptPay
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="flex h-[calc(100dvh-62px)] flex-col md:h-dvh lg:flex-row">
+    <div className="flex h-[calc(100dvh-60px)] flex-col md:h-dvh lg:flex-row">
       {/* product grid */}
-      <section className="flex min-h-0 flex-1 flex-col">
-        <div className="space-y-3 border-b border-stone-200 bg-stone-100 p-3">
+      <section className="relative flex min-h-0 flex-1 flex-col">
+        <div className="space-y-2 border-b border-stone-200/80 bg-stone-100 p-2.5 sm:space-y-3 sm:p-3">
           {lowStock.length > 0 && (
-            <Link href="/inventory" className="flex items-center gap-2 rounded-xl bg-amber-100 px-3 py-2 text-sm text-amber-900">
+            <Link href="/inventory" className="flex items-center gap-2 rounded-xl bg-amber-100 px-3 py-1.5 text-xs text-amber-900 sm:py-2 sm:text-sm">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span className="truncate">
                 สต็อกใกล้หมด: {lowStock.slice(0, 4).map((i) => `${i.name} (${Math.round(i.current_stock)}${i.unit})`).join(", ")}
@@ -92,14 +131,14 @@ export default function PosScreen({
             </Link>
           )}
           <div className="flex gap-2">
-            <div className="relative w-48 shrink-0">
-              <Search className="absolute left-3 top-3 h-5 w-5 text-stone-400" />
-              <Input className="pl-10" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="relative w-32 shrink-0 sm:w-48">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <Input className="h-10 pl-9" placeholder="ค้นหาเมนู" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <CategoryBar categories={menu.categories} active={cat} onChange={setCat} className="flex-1" />
           </div>
         </div>
-        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2.5 overflow-y-auto p-2.5 pb-24 sm:grid-cols-3 sm:gap-3 sm:p-3 lg:pb-3 xl:grid-cols-4 2xl:grid-cols-5">
           {products.map((p) => (
             <ProductTile key={p.id} product={p} onClick={() => tap(p)} inCart={cart.qtyOf(p.id)} />
           ))}
@@ -112,57 +151,76 @@ export default function PosScreen({
             </div>
           )}
         </div>
+
+        {/* mobile / tablet: compact bill bar */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-stone-900 p-1.5 pl-3 text-white shadow-float">
+            <button type="button" onClick={() => setCartOpen(true)} className="flex min-w-0 flex-1 items-center gap-3 py-1 text-left">
+              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                <ShoppingBag className="h-5 w-5" />
+                {cart.count > 0 && (
+                  <span className="tabular absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-[11px] font-bold">{cart.count}</span>
+                )}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[11px] text-white/60">{cart.count ? `ดูบิล · ${cart.lines.length} รายการ` : "บิลว่าง"}</span>
+                <span className="tabular block text-lg font-bold leading-tight">{formatTHB(cart.total)}</span>
+              </span>
+              {cart.count > 0 && <ChevronUp className="ml-auto h-5 w-5 shrink-0 text-white/50" />}
+            </button>
+            <Button size="lg" className="h-12 shrink-0 rounded-xl px-5" disabled={!cart.count} onClick={() => setCartOpen(true)}>
+              ชำระเงิน
+            </Button>
+          </div>
+        </div>
       </section>
 
-      {/* cart */}
-      <aside className="flex max-h-[45dvh] w-full shrink-0 flex-col border-t border-stone-200 bg-white lg:max-h-none lg:w-[380px] lg:border-l lg:border-t-0">
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <div className="text-lg font-bold">บิลปัจจุบัน</div>
+      {/* desktop: cart side panel */}
+      <aside className="hidden w-[380px] shrink-0 flex-col border-l border-stone-200 bg-white lg:flex">
+        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+          <div className="text-lg font-bold tracking-tight">บิลปัจจุบัน</div>
           {cart.count > 0 && (
-            <button onClick={cart.clear} className="flex items-center gap-1 text-sm text-red-600">
+            <button type="button" onClick={cart.clear} className="flex items-center gap-1 text-sm text-red-600">
               <Trash2 className="h-4 w-4" /> ล้าง
             </button>
           )}
         </div>
-        <div className="flex-1 space-y-2 overflow-y-auto p-3">
-          {cart.lines.length === 0 && <p className="py-10 text-center text-stone-400">แตะเมนูเพื่อเพิ่มลงบิล</p>}
-          {cart.lines.map((l) => (
-            <div key={l.key} className="flex items-center gap-2 rounded-xl bg-stone-50 p-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 truncate font-medium">
-                  {l.name}
-                  {l.size_name && <span className="rounded-md bg-stone-200/70 px-1.5 text-xs font-semibold text-stone-700">{l.size_name}</span>}
-                </div>
-                {(l.modifiers.length > 0 || l.note) && (
-                  <div className="truncate text-xs text-stone-500">{[...l.modifiers.map((m) => m.name), l.note].filter(Boolean).join(" · ")}</div>
-                )}
-                <div className="text-sm font-semibold text-brand-700">{formatTHB(l.unit_price * l.quantity)}</div>
-              </div>
-              <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-stone-200" onClick={() => cart.setQty(l.key, l.quantity - 1)}>
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="w-7 text-center text-lg font-bold">{l.quantity}</span>
-              <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-stone-200" onClick={() => cart.setQty(l.key, l.quantity + 1)}>
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="space-y-3 border-t p-4">
+        <div className="flex-1 space-y-2 overflow-y-auto p-3">{cartLines}</div>
+        <div className="space-y-3 border-t border-stone-100 p-4">
           <div className="flex items-end justify-between">
             <span className="text-stone-500">รวม {cart.count} รายการ</span>
-            <span className="text-3xl font-bold">{formatTHB(cart.total)}</span>
+            <span className="tabular text-3xl font-bold">{formatTHB(cart.total)}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="xl" variant="success" disabled={!cart.count} onClick={() => setCheckout("CASH")}>
-              <Banknote className="h-6 w-6" /> เงินสด
-            </Button>
-            <Button size="xl" disabled={!cart.count || !promptpayId} onClick={() => setCheckout("PROMPTPAY")} title={!promptpayId ? "ตั้งค่า PromptPay ในหน้า ตั้งค่า" : ""}>
-              <QrCode className="h-6 w-6" /> PromptPay
-            </Button>
-          </div>
+          {payButtons("xl")}
         </div>
       </aside>
+
+      {/* mobile: bill sheet */}
+      <Modal
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        title={
+          <span className="flex items-center gap-3">
+            บิลปัจจุบัน
+            {cart.count > 0 && (
+              <button type="button" onClick={() => { cart.clear(); setCartOpen(false); }} className="flex items-center gap-1 text-sm font-medium text-red-600">
+                <Trash2 className="h-4 w-4" /> ล้าง
+              </button>
+            )}
+          </span>
+        }
+        footer={
+          <div className="space-y-3">
+            <div className="flex items-end justify-between">
+              <span className="text-sm text-stone-500">รวม {cart.count} ชิ้น</span>
+              <span className="tabular text-2xl font-bold">{formatTHB(cart.total)}</span>
+            </div>
+            {payButtons("lg")}
+          </div>
+        }
+      >
+        <div className="space-y-2">{cartLines}</div>
+      </Modal>
 
       <ModifierDialog
         product={picking}
