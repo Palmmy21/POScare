@@ -95,14 +95,14 @@ export default function MenuEditor(props: Props) {
     setEditing(
       p
         ? {
-            id: p.id, category_id: p.category_id, name: p.name, description: p.description ?? "", price: p.price, image_url: p.image_url,
+            id: p.id, category_id: p.category_id, name: p.name, description: p.description ?? "", prep_steps: p.prep_steps ?? "", price: p.price, image_url: p.image_url,
             is_available: p.is_available, is_recommended: p.is_recommended, sort_order: p.sort_order,
             recipe: bomOfProduct(p.id),
             modifier_group_ids: links.filter((l) => l.product_id === p.id).map((l) => l.modifier_group_id),
             sizes: sizes.filter((s) => s.product_id === p.id).map((s) => ({ id: s.id, name: s.name, price: s.price, is_available: s.is_available, recipe: bomOfSize(s.id) })),
           }
         : {
-            category_id: cat !== "all" && cat !== "none" ? cat : (categories[0]?.id ?? null), name: "", description: "", price: 0, image_url: null,
+            category_id: cat !== "all" && cat !== "none" ? cat : (categories[0]?.id ?? null), name: "", description: "", prep_steps: "", price: 0, image_url: null,
             is_available: true, is_recommended: false, sort_order: products.length, recipe: [], modifier_group_ids: [], sizes: [],
           },
     );
@@ -575,6 +575,9 @@ function ProductForm({
         </section>
         <Field label="คำอธิบาย (แสดงให้ลูกค้าเห็น)">
           <Textarea rows={2} value={p.description} onChange={(e) => set("description", e.target.value)} placeholder="เช่น ชาไทยหอมเข้ม นมสด หวานกำลังดี" />
+        </Field>
+        <Field label="วิธีทำ (สำหรับครัว · บรรทัดละ 1 ขั้นตอน)" hint="แสดงพร้อมวัตถุดิบเมื่อกด “ดูสูตร” ในคิวออเดอร์ ลูกค้าไม่เห็น">
+          <Textarea rows={4} maxLength={2000} value={p.prep_steps ?? ""} onChange={(e) => set("prep_steps", e.target.value)} placeholder={"เช่น\nหมักไก่ 10 นาที\nทอด 170°C 6 นาที\nราดซอส จัดใส่กล่อง"} />
         </Field>
 
         {/* ---- price & sizes ---- */}

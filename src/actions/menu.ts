@@ -68,6 +68,7 @@ export interface ProductInput {
   category_id: string | null;
   name: string;
   description: string;
+  prep_steps?: string;
   price: number;
   image_url: string | null;
   is_available: boolean;
@@ -99,6 +100,7 @@ export async function saveProduct(input: ProductInput): Promise<Result<string>> 
       sizes: input.sizes.map((s) => ({ ...s, name: s.name.trim(), price: Number(s.price) || 0, recipe: cleanBom(s.recipe) })),
     };
     const id = await rpc<string>("save_product", { p_user_id: userId, p_store_id: store.id, p_data: data });
+    await query("update products set prep_steps = nullif(trim($1), '') where id = $2 and store_id = $3", [(input.prep_steps ?? "").slice(0, 2000), id, store.id]);
     return done(id);
   } catch (e) {
     if ((e as Error).message === "DUPLICATE_INGREDIENT") return { ok: false, error: "มีวัตถุดิบซ้ำในสูตรเดียวกัน" };

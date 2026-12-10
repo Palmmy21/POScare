@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bell, BellOff, QrCode, Store, Banknote, ChefHat, CheckCheck, BellRing, XCircle, StickyNote, Check, Receipt, Star } from "lucide-react";
+import { Bell, BellOff, QrCode, Store, Banknote, ChefHat, CheckCheck, BellRing, XCircle, StickyNote, Check, Receipt, Star, BookOpen } from "lucide-react";
+import { RecipeSheet } from "./recipe-sheet";
 import { confirmPayment, fetchQueue, setOrderStatus, voidOrder } from "@/actions/orders";
 import { ackOrders } from "@/actions/tables";
 import { usePolling } from "@/lib/use-polling";
@@ -34,6 +35,7 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [recipe, setRecipe] = useState<Order | null>(null);
 
   async function refresh() {
     setQueue(await fetchQueue());
@@ -92,16 +94,16 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 content-start gap-3 overflow-y-auto overscroll-contain p-3 sm:grid-cols-2 xl:auto-rows-auto xl:grid-cols-4 xl:content-stretch">
         {COLUMNS.map((col) => {
           const orders = queue.active.filter((o) => o.status === col.status);
           return (
-            <section key={col.status} className={cn("flex min-h-40 flex-col rounded-2xl border-t-4 bg-stone-50 xl:min-h-0", col.tone)}>
+            <section key={col.status} className={cn("flex flex-col rounded-2xl border-t-4 bg-stone-50 xl:min-h-0", col.tone)}>
               <div className="flex items-center justify-between px-3 py-2">
                 <h2 className="font-semibold">{col.title}</h2>
                 <Badge>{orders.length}</Badge>
               </div>
-              <div className="flex-1 space-y-3 overflow-y-auto px-3 pb-3">
+              <div className="flex-1 space-y-3 px-3 pb-3 xl:overflow-y-auto">
                 {orders.map((o) => (
                   <OrderCard key={o.id} order={o}>
                     {!o.seen_at && (
@@ -111,23 +113,31 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
                     )}
                     {o.status === "PENDING" && (
                       <div className="grid grid-cols-2 gap-2">
-                        <Button variant="success" disabled={busy === o.id} onClick={() => setPaying([o])}>
+                        <Button variant="success" className="whitespace-nowrap px-2" disabled={busy === o.id} onClick={() => setPaying([o])}>
                           <Banknote className="h-5 w-5" /> รับเงินสด
                         </Button>
-                        <Button disabled={busy === o.id} onClick={() => run(o.id, () => confirmPayment(o.id, "PROMPTPAY"), `#${o.order_number} ยืนยันยอดโอนแล้ว`)}>
-                          <QrCode className="h-5 w-5" /> ยืนยันยอดโอน
+                        <Button className="whitespace-nowrap px-2" disabled={busy === o.id} onClick={() => run(o.id, () => confirmPayment(o.id, "PROMPTPAY"), `#${o.order_number} ยืนยันยอดโอนแล้ว`)}>
+                          <QrCode className="h-5 w-5" /> ยืนยันโอน
                         </Button>
                       </div>
                     )}
                     {o.status === "QUEUED" && (
-                      <Button className="w-full" disabled={busy === o.id} onClick={() => run(o.id, () => setOrderStatus(o.id, "PREPARING"))}>
-                        <ChefHat className="h-5 w-5" /> เริ่มทำ
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button className="flex-1" disabled={busy === o.id} onClick={() => { run(o.id, () => setOrderStatus(o.id, "PREPARING")); setRecipe(o); }}>
+                          <ChefHat className="h-5 w-5" /> เริ่มทำ
+                        </Button>
+                        <Button variant="outline" onClick={() => setRecipe(o)} aria-label="ดูสูตร"><BookOpen className="h-5 w-5" /></Button>
+                      </div>
                     )}
                     {o.status === "PREPARING" && (
-                      <Button variant="success" className="w-full" disabled={busy === o.id} onClick={() => run(o.id, () => setOrderStatus(o.id, "READY"))}>
-                        <BellRing className="h-5 w-5" /> พร้อมเสิร์ฟ
-                      </Button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button variant="outline" className="whitespace-nowrap border-brand-300 px-2 text-brand-800" onClick={() => setRecipe(o)}>
+                          <BookOpen className="h-5 w-5" /> ดูสูตร
+                        </Button>
+                        <Button variant="success" className="whitespace-nowrap px-2" disabled={busy === o.id} onClick={() => run(o.id, () => setOrderStatus(o.id, "READY"))}>
+                          <BellRing className="h-5 w-5" /> พร้อมเสิร์ฟ
+                        </Button>
+                      </div>
                     )}
                     {o.status === "READY" && (
                       <Button variant="outline" className="w-full" disabled={busy === o.id} onClick={() => run(o.id, () => setOrderStatus(o.id, "COMPLETED"))}>
@@ -167,6 +177,13 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
         )}
       </div>
 
+      {recipe && (
+        <RecipeSheet
+          order={recipe}
+          onClose={() => setRecipe(null)}
+          onReady={() => { const o = recipe; setRecipe(null); run(o.id, () => setOrderStatus(o.id, "READY")); }}
+        />
+      )}
       <SettleDialog
         open={!!paying}
         onClose={() => setPaying(null)}
@@ -216,6 +233,8 @@ export default function QueueBoard({ initial, promptpayId }: { initial: Queue; p
   );
 }
 
+const elapsed = (m: number) => (m < 60 ? `${m} นาที` : m < 1440 ? `${Math.floor(m / 60)} ชม. ${m % 60} น.` : `${Math.floor(m / 1440)} วัน`);
+
 function OrderCard({ order: o, children }: { order: Order; children: React.ReactNode }) {
   const mins = Math.floor((Date.now() - new Date(o.created_at).getTime()) / 60000);
   return (
@@ -236,7 +255,7 @@ function OrderCard({ order: o, children }: { order: Order; children: React.React
         <div className="text-right">
           <div className="text-xl font-bold">{formatTHB(o.total_amount)}</div>
           <div className={cn("text-xs", mins >= 15 ? "font-semibold text-red-600" : "text-stone-500")}>
-            {formatTime(o.created_at)} · {mins} นาที
+            {formatTime(o.created_at)} · {elapsed(mins)}
           </div>
           {o.status === "PENDING" && (
             <div className="text-xs font-medium text-amber-700">{o.payment_method === "PROMPTPAY" ? "ลูกค้าเลือกโอน" : "จ่ายที่เคาน์เตอร์"}</div>

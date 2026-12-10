@@ -79,6 +79,7 @@ export interface Product {
   category_id: string | null;
   name: string;
   description: string | null;
+  prep_steps?: string | null;
   price: number;
   image_url: string | null;
   is_available: boolean;
@@ -212,3 +213,15 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   COMPLETED: "เสร็จสิ้น",
   CANCELLED: "ยกเลิก",
 };
+
+export interface KitchenRecipeItem {
+  id: string;
+  product_name: string;
+  size_name: string | null;
+  quantity: number;
+  modifiers: { id: string; name: string }[];
+  note: string | null;
+  prep_steps: string | null;
+  image_url: string | null;
+  ingredients: { name: string; unit: string; per: number; source: string | null }[];
+}

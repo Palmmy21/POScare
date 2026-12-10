@@ -12,7 +12,7 @@ export default async function MenuPage() {
   const s = [store.id];
   const [categories, products, ingredients, recipes, groups, modifiers, modRecipes, links, sizes, sizeRecipes] = await Promise.all([
     query<Category>("select id, store_id, name, sort_order from categories where store_id = $1 order by sort_order, name", s),
-    query<Product>("select id, store_id, category_id, name, description, price::float8, image_url, is_available, is_recommended, sort_order from products where store_id = $1 order by sort_order, name", s),
+    query<Product>("select id, store_id, category_id, name, description, prep_steps, price::float8, image_url, is_available, is_recommended, sort_order from products where store_id = $1 order by sort_order, name", s),
     query<Ingredient>("select id, store_id, name, unit, current_stock::float8, min_stock::float8, cost_per_unit::float8 from ingredients where store_id = $1 order by name", s),
     query<Recipe>("select id, store_id, product_id, ingredient_id, quantity_used::float8 from recipes where store_id = $1", s),
     query<ModifierGroup>("select id, store_id, name, min_select, max_select, sort_order from modifier_groups where store_id = $1 order by sort_order, name", s),

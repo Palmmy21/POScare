@@ -2,7 +2,7 @@
 import { query, rpc } from "@/lib/db";
 import { requireStore } from "@/lib/auth";
 import { rpcErrorMessage } from "@/lib/utils";
-import type { Order, OrderStatus, PaymentMethod, PublicOrder } from "@/lib/types";
+import type { KitchenRecipeItem, Order, OrderStatus, PaymentMethod, PublicOrder } from "@/lib/types";
 
 type Result<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: rpcErrorMessage(e as Error) });
@@ -144,4 +144,33 @@ export async function fetchQueue(): Promise<{ active: Order[]; done: Order[] }> 
     ),
   ]);
   return { active, done };
+}
+
+/** Kitchen view of an order: each item's ingredients (size recipe or base recipe + modifier recipes) and prep steps. */
+export async function fetchOrderRecipe(orderId: string): Promise<KitchenRecipeItem[]> {
+  const { store } = await requireStore();
+  return query<KitchenRecipeItem>(
+    `select oi.id, oi.product_name, oi.size_name, oi.quantity, oi.modifiers, oi.note, p.prep_steps, p.image_url,
+            coalesce((
+              select json_agg(json_build_object('name', ing.name, 'unit', ing.unit, 'per', r.q::float8, 'source', r.src)
+                              order by r.src nulls first, ing.name)
+                from (
+                  select sr.ingredient_id, sr.quantity_used as q, null::text as src
+                    from size_recipes sr where oi.size_id is not null and sr.size_id = oi.size_id
+                  union all
+                  select rc.ingredient_id, rc.quantity_used, null
+                    from recipes rc where oi.size_id is null and rc.product_id = oi.product_id
+                  union all
+                  select mr.ingredient_id, mr.quantity_used, m->>'name'
+                    from jsonb_array_elements(oi.modifiers) m
+                    join modifier_recipes mr on mr.modifier_id = (m->>'id')::uuid
+                ) r
+                join ingredients ing on ing.id = r.ingredient_id
+            ), '[]'::json) as ingredients
+       from order_items oi
+       left join products p on p.id = oi.product_id
+      where oi.order_id = $1 and oi.store_id = $2
+      order by oi.id`,
+    [orderId, store.id],
+  );
 }
