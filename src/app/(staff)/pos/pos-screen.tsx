@@ -8,6 +8,7 @@ import { cn, formatTHB } from "@/lib/utils";
 import type { PublicMenu, PublicProduct, PublicSize } from "@/lib/types";
 import { posCreateOrder } from "@/actions/orders";
 import { callAction } from "@/lib/call-action";
+import { CashFields, cashButtonLabel, useCashEntry } from "@/components/staff/cash-panel";
 import { ProductTile } from "@/components/menu/product-tile";
 import { ModifierDialog } from "@/components/menu/modifier-dialog";
 import { CategoryBar } from "@/components/menu/category-bar";
@@ -41,7 +42,6 @@ export default function PosScreen({
   const [q, setQ] = useState("");
   const [picking, setPicking] = useState<PublicProduct | null>(null);
   const [checkout, setCheckout] = useState<null | "CASH" | "PROMPTPAY">(null);
-  const [cash, setCash] = useState("");
   const [tableId, setTableId] = useState<string | null>(initialTable && tables.some((t) => t.id === initialTable) ? initialTable : null);
   const [customer, setCustomer] = useState<CustomerRef | null>(null);
   // Re-sync when navigating to /pos?table=… while the screen is already mounted.
@@ -75,9 +75,7 @@ export default function PosScreen({
     return max == null ? 99 : Math.max(0, max - (s ? cart.qtyOfSize(s.id) : cart.qtyOf(p.id)));
   }
 
-  const cashNum = Number(cash || 0);
-  const change = cashNum - cart.total;
-  const quickCash = Array.from(new Set([cart.total, ...[100, 500, 1000].map((b) => Math.ceil(cart.total / b) * b)])).filter((v) => v >= cart.total).slice(0, 4);
+  const cashEntry = useCashEntry(cart.total, checkout === "CASH");
 
   async function pay(method: "CASH" | "PROMPTPAY" | "LATER") {
     setBusy(true);
@@ -86,7 +84,7 @@ export default function PosScreen({
       items: cart.toItems(),
       payment_method: later ? null : method,
       pay_later: later,
-      cash_received: method === "CASH" ? cashNum || cart.total : null,
+      cash_received: method === "CASH" ? cashEntry.amount : null,
       table_id: tableId,
       customer,
     }));
@@ -95,7 +93,7 @@ export default function PosScreen({
     setReceipt({ order_number: res.data.order_number, total: Number(res.data.total_amount), change: res.data.change_amount, later, table: tableName });
     setCheckout(null);
     setCartOpen(false);
-    setCash("");
+    cashEntry.setCash("");
     setTableId(null);
     setCustomer(null);
     cart.clear();
@@ -285,8 +283,8 @@ export default function PosScreen({
         onClose={() => setCheckout(null)}
         title="รับเงินสด"
         footer={
-          <Button size="xl" variant="success" className="w-full" disabled={busy || (!!cash && change < 0)} onClick={() => pay("CASH")}>
-            {busy ? "กำลังบันทึก…" : "ยืนยันรับเงิน & ส่งเข้าครัว"}
+          <Button size="xl" variant="success" className="w-full" disabled={busy || !cashEntry.canSave} onClick={() => pay("CASH")}>
+            {busy ? "กำลังบันทึก…" : cashButtonLabel(cashEntry, "รับเงิน")}
           </Button>
         }
       >
@@ -295,18 +293,7 @@ export default function PosScreen({
             <span>ยอดที่ต้องชำระ</span>
             <b className="text-2xl">{formatTHB(cart.total)}</b>
           </div>
-          <Input inputMode="decimal" className="h-16 text-center text-3xl font-bold" placeholder="รับเงินมา" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^0-9.]/g, ""))} />
-          <div className="grid grid-cols-4 gap-2">
-            {quickCash.map((v) => (
-              <Button key={v} variant="outline" size="lg" onClick={() => setCash(String(v))}>
-                {v === cart.total ? "พอดี" : v}
-              </Button>
-            ))}
-          </div>
-          <div className={cn("rounded-2xl p-4 text-center", cash && change < 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800")}>
-            <div className="text-sm">เงินทอน</div>
-            <div className="text-4xl font-black">{cash ? (change < 0 ? `ขาด ${formatTHB(-change)}` : formatTHB(change)) : formatTHB(0)}</div>
-          </div>
+          <CashFields total={cart.total} entry={cashEntry} />
         </div>
       </Modal>
 
