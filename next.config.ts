@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
-  experimental: { serverActions: { bodySizeLimit: "1mb" } },
+  experimental: { optimizePackageImports: ["lucide-react", "recharts"], serverActions: { bodySizeLimit: "4mb" } },
 };
 
 export default nextConfig;

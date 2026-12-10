@@ -33,7 +33,7 @@ export default function LoginForm({ demo }: { demo: { email: string; password: s
     <Card className="w-full max-w-sm p-8">
       <div className="mb-6 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="POS Care" width={56} height={56} className="mx-auto mb-3 h-14 w-14 rounded-2xl bg-white shadow-soft ring-1 ring-stone-200/80" />
+        <img src="/logo.png" alt="POS Care" width={56} height={56} className="mx-auto mb-3 h-16 w-16 object-contain drop-shadow-sm" />
         <h1 className="text-2xl font-bold">POS Care</h1>
         <p className="text-sm text-stone-500">{mode === "signin" ? "เข้าสู่ระบบสำหรับพนักงาน/เจ้าของร้าน" : "สร้างบัญชีเจ้าของร้าน"}</p>
       </div>

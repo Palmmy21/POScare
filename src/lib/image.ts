@@ -20,3 +20,18 @@ export async function compressToWebp(file: File, maxBytes = 100 * 1024, maxDim =
   }
   throw new Error("บีบอัดรูปให้ต่ำกว่า 100KB ไม่สำเร็จ ลองใช้รูปที่เล็กลง");
 }
+
+/** Downscale a receipt photo to JPEG (long edge ≤ maxDim) and return base64 without the data: prefix. */
+export async function receiptToJpegBase64(file: File, maxDim = 1568, quality = 0.8): Promise<{ data: string; mediaType: "image/jpeg"; preview: string }> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const url = canvas.toDataURL("image/jpeg", quality);
+  return { data: url.slice(url.indexOf(",") + 1), mediaType: "image/jpeg", preview: url };
+}

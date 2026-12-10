@@ -20,17 +20,21 @@ export interface ItemInput {
 export async function placeCustomerOrder(input: {
   slug: string;
   items: ItemInput[];
-  payment_method: PaymentMethod;
+  payment_method: PaymentMethod | null;
+  pay_later?: boolean;
   table_label?: string;
   note?: string;
+  customer?: { name?: string; phone?: string } | null;
 }): Promise<Result<{ id: string; order_number: string; total_amount: number }>> {
   try {
     const data = await rpc<{ id: string; order_number: string; total_amount: number }>("create_order", {
       p_store_slug: input.slug,
       p_items: input.items,
       p_payment_method: input.payment_method,
+      p_pay_later: !!input.pay_later,
       p_table_label: input.table_label ?? null,
       p_customer_note: input.note ?? null,
+      p_customer: input.customer?.phone ? input.customer : null,
     });
     return { ok: true, data };
   } catch (e) {
@@ -47,10 +51,13 @@ export async function getPublicOrder(id: string): Promise<PublicOrder | null> {
 
 export async function posCreateOrder(input: {
   items: ItemInput[];
-  payment_method: PaymentMethod;
+  payment_method: PaymentMethod | null;
   cash_received?: number | null;
+  pay_later?: boolean;
+  table_id?: string | null;
   table_label?: string;
   note?: string;
+  customer?: { id?: string; name?: string; phone?: string } | null;
 }): Promise<Result<{ id: string; order_number: string; total_amount: number; change_amount: number | null }>> {
   const { store, userId } = await requireStore();
   try {
@@ -59,11 +66,14 @@ export async function posCreateOrder(input: {
       p_items: input.items,
       p_user_id: userId,
       p_source: "POS",
-      p_payment_method: input.payment_method,
-      p_paid: true,
-      p_cash_received: input.cash_received ?? null,
-      p_table_label: input.table_label ?? null,
+      p_payment_method: input.pay_later ? null : input.payment_method,
+      p_paid: !input.pay_later,
+      p_pay_later: !!input.pay_later,
+      p_cash_received: input.pay_later ? null : input.cash_received ?? null,
+      p_table_id: input.table_id ?? null,
+      p_table_label: input.table_id ? null : input.table_label ?? null,
       p_customer_note: input.note ?? null,
+      p_customer: input.customer?.id || input.customer?.phone ? input.customer : null,
     });
     return { ok: true, data };
   } catch (e) {
@@ -108,29 +118,30 @@ export async function voidOrder(orderId: string, reason: string): Promise<Result
 
 const ORDER_COLS = `o.id, o.store_id, o.order_number, o.business_date::text, o.source, o.payment_method, o.status,
   o.total_amount::float8, o.total_cost::float8, o.cash_received::float8, o.change_amount::float8, o.table_label,
-  o.customer_note, o.void_reason, o.stock_restored, o.paid_at, o.created_at,
+  o.customer_note, o.void_reason, o.stock_restored, o.paid_at, o.created_at, o.table_id, o.seen_at,
+  (select nullif(c.name, '') from customers c where c.id = o.customer_id) as customer_name,
   coalesce((select json_agg(json_build_object('id', i.id, 'product_name', i.product_name, 'quantity', i.quantity,
             'unit_price', i.unit_price::float8, 'modifiers', i.modifiers, 'note', i.note) order by i.id)
             from order_items i where i.order_id = o.id), '[]') as order_items`;
 
 /** Unified queue: everything still open + today's finished/cancelled bills. Polled by the queue screen. */
-export async function fetchQueue(): Promise<{ active: Order[]; done: Order[]; lowStock: number }> {
+export async function fetchQueue(): Promise<{ active: Order[]; done: Order[] }> {
   const { store } = await requireStore();
-  const [active, done, low] = await Promise.all([
+  const [active, done] = await Promise.all([
     query<Order>(
       `select ${ORDER_COLS} from orders o
-        where o.store_id = $1 and o.status in ('PENDING','QUEUED','PREPARING','READY')
+        where o.store_id = $1 and (o.status in ('PENDING','QUEUED','PREPARING','READY')
+              or (o.status = 'COMPLETED' and o.paid_at is null))
         order by o.created_at`,
       [store.id],
     ),
     query<Order>(
       `select ${ORDER_COLS} from orders o
-        where o.store_id = $1 and o.status in ('COMPLETED','CANCELLED')
+        where o.store_id = $1 and o.status in ('COMPLETED','CANCELLED') and (o.paid_at is not null or o.status = 'CANCELLED')
           and o.business_date = (now() at time zone $2)::date
         order by o.updated_at desc limit 30`,
       [store.id, store.timezone],
     ),
-    query<{ n: number }>("select count(*)::int n from ingredients where store_id = $1 and current_stock <= min_stock", [store.id]),
   ]);
-  return { active, done, lowStock: low[0]?.n ?? 0 };
+  return { active, done };
 }

@@ -6,12 +6,13 @@ import { query } from "@/lib/db";
 import { requireStore, sha256, STORE_COOKIE } from "@/lib/auth";
 import { rpcErrorMessage } from "@/lib/utils";
 
-export async function updateStore(input: { name: string; promptpay_id: string; order_prefix: string }) {
+export async function updateStore(input: { name: string; promptpay_id: string; order_prefix: string; qr_payment_mode?: string }) {
   const { store, role } = await requireStore();
   if (role !== "owner" && role !== "manager") return { error: "ไม่มีสิทธิ์" };
+  const mode = ["BEFORE", "AFTER", "BOTH"].includes(input.qr_payment_mode ?? "") ? input.qr_payment_mode : store.qr_payment_mode;
   try {
-    await query("update stores set name = $1, promptpay_id = nullif(trim($2), ''), order_prefix = upper($3) where id = $4", [
-      input.name.trim(), input.promptpay_id, input.order_prefix || "CC", store.id,
+    await query("update stores set name = $1, promptpay_id = nullif(trim($2), ''), order_prefix = upper($3), qr_payment_mode = $5 where id = $4", [
+      input.name.trim(), input.promptpay_id, input.order_prefix || "CC", store.id, mode,
     ]);
     revalidatePath("/", "layout");
     return {};

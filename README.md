@@ -1,6 +1,6 @@
 # POS Care
 
-Restaurant POS + QR ordering + recipe-level costing. Next.js 15 (App Router) · Tailwind · **Neon Postgres** · Recharts · PromptPay QR.
+Restaurant POS + QR ordering + floor plan + pay-first / pay-later bills + recipe-level costing + stock (with AI receipt OCR) + P&L + CRM. Next.js 15 (App Router) · Tailwind · **Neon Postgres** · Recharts · PromptPay QR.
 
 ## Run locally (no setup)
 
@@ -18,6 +18,7 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 2. `.env.local` → `DATABASE_URL=postgresql://...` (see `.env.example`)
 3. `npm run db:migrate` (applies `db/migrations/*.sql`)
 4. Deploy to Vercel with the same `DATABASE_URL`, then sign up and create the store at `/onboarding`.
+5. Optional: set `ANTHROPIC_API_KEY` on Vercel to turn on **AI receipt OCR** (Inventory → สแกนบิล AI). Without it the rest of the app works and the dialog explains what to set.
 
 ## Where things are
 
@@ -26,15 +27,23 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 | Schema, transactional functions (create_order, void_order, restock WAC, …) | `db/migrations/001_init.sql` |
 | Demo data + 3 weeks of simulated sales | `db/migrations/002_demo_seed.sql` |
 | Product sizes (price + recipe per size), `save_product` | `db/migrations/003_product_sizes.sql` |
+| Floor plan, pay-later tabs, new-order alerts, CRM customers, expenses + P&L, bulk restock | `db/migrations/004_tables_paylater_crm_finance.sql` |
+| AI receipt OCR (Claude, structured JSON output) | `src/lib/receipt-ocr.ts` |
+| New-order pulse (polled by the staff shell: sound, vibration, notification, red banner) | `src/app/api/staff/pulse`, `src/components/staff/pulse.tsx` |
 | Customer QR menu / order tracking | `src/app/s/[slug]` |
-| POS, queue, inventory, menu & BOM, dashboard, settings | `src/app/(staff)/*` |
+| POS, tables, queue, inventory, customers, menu & BOM, P&L, dashboard, settings | `src/app/(staff)/*` |
 | Server actions (all DB writes, scoped to the session's store) | `src/actions/*` |
 | Forecasting (day-of-week moving average, days of cover) | `src/lib/forecast.ts` |
 | Accounting API `GET /api/v1/daily-summary?from&to` (`x-api-key`) | `src/app/api/v1` |
 
-`npm run db:test` runs SQL tests in memory: seed, void + stock return, stock guard, modifier validation, and sizes (migrating an existing store, per-size price / stock / COGS, size validation, tenant checks).
+`npm run db:test` runs SQL tests in memory: seed, void + stock return, stock guard, modifier validation, sizes (migrating an existing store, per-size price / stock / COGS, size validation, tenant checks), and tables / pay-later / CRM / P&L (`scripts/test-tables.mjs`).
 
 ## Design notes
+
+- **Floor plan & alerts**: managers draw the plan (drag on a 24×24 grid, zones, shapes). A QR order is "unseen" until a staff member accepts it; the staff shell polls `/api/staff/pulse` (4s visible / 15s hidden) and rings, vibrates, shows a browser notification and a flashing red banner, and the table blinks red on the plan.
+- **Pay first / pay later**: per store (`BEFORE`, `AFTER`, `BOTH`). A pay-later order goes straight to the kitchen and stays open on its table; `settle_orders` pays every bill of a table in one transaction.
+- **P&L**: revenue − COGS (snapshotted at sale) − waste − stock shrinkage − operating expenses = net profit, per month.
+- **CRM**: customers keyed by phone; visits, spend, points and segments (VIP, regulars, new, lapsed) are computed from paid orders.
 
 - **Sizes**: a menu item can have sizes (S/M/L, 16oz/22oz …). Each size has its own price and its own recipe, so stock deduction, cost and margin are exact per size. The menu editor shows cost, profit and margin per size and a side-by-side size comparison; sales reports list each size separately.
 

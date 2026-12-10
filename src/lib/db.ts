@@ -88,6 +88,9 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
   const sig = keys.map((k, i) => `${k} => $${i + 1}`).join(", ");
   const vals = keys.map((k) => {
     const v = args[k];
+    // arrays of plain values → Postgres array literal (uuid[] / text[]); objects and arrays of objects → jsonb
+    if (Array.isArray(v) && v.every((x) => typeof x === "string" || typeof x === "number"))
+      return `{${v.map((x) => `"${String(x).replace(/["\\]/g, "")}"`).join(",")}}`;
     return v !== null && typeof v === "object" ? JSON.stringify(v) : v;
   });
   if (!/^[a-z_]+$/.test(fn)) throw new Error("bad function name");

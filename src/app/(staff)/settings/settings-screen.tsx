@@ -2,18 +2,21 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { Copy, KeyRound, Printer, Database } from "lucide-react";
+import Link from "next/link";
+import { Copy, KeyRound, Printer, Database, Armchair } from "lucide-react";
 import { generateApiKey, updateStore } from "@/actions/settings";
 import { bangkokToday } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Segmented } from "@/components/ui/card";
+import type { QrPaymentMode } from "@/lib/types";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
 export default function SettingsScreen({
-  store, baseUrl, isOwner, localDb,
+  store, baseUrl, isOwner, localDb, tableNames,
 }: {
-  store: { name: string; slug: string; promptpay_id: string; order_prefix: string; hasApiKey: boolean };
+  store: { name: string; slug: string; promptpay_id: string; order_prefix: string; qr_payment_mode: QrPaymentMode; hasApiKey: boolean };
+  tableNames: string[];
   baseUrl: string;
   isOwner: boolean;
   localDb: boolean;
@@ -21,7 +24,7 @@ export default function SettingsScreen({
   const router = useRouter();
   const toast = useToast();
   const [form, setForm] = useState(store);
-  const [tables, setTables] = useState("โต๊ะ 1\nโต๊ะ 2\nโต๊ะ 3\nโต๊ะ 4\nกลับบ้าน");
+  const [tables, setTables] = useState([...(tableNames.length ? tableNames : ["โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4"]), "กลับบ้าน"].join("\n"));
   const [apiKey, setApiKey] = useState<string | null>(null);
   const menuUrl = `${baseUrl}/s/${store.slug}`;
   const tableList = tables.split("\n").map((t) => t.trim()).filter(Boolean);
@@ -49,6 +52,14 @@ export default function SettingsScreen({
             <Field label="PromptPay ID" hint="เบอร์มือถือ / เลขบัตรประชาชน / เลขผู้เสียภาษี — ใช้สร้าง QR ล็อกยอดตามบิล">
               <Input inputMode="numeric" value={form.promptpay_id} onChange={(e) => setForm({ ...form, promptpay_id: e.target.value })} />
             </Field>
+            <Field label="ลูกค้าสั่งผ่าน QR: การชำระเงิน" hint={form.qr_payment_mode === "BEFORE" ? "ต้องจ่าย/ยืนยันยอดก่อน ครัวถึงจะเริ่มทำ" : form.qr_payment_mode === "AFTER" ? "ส่งเข้าครัวทันที เก็บเงินที่โต๊ะหลังทานเสร็จ" : "ลูกค้าเลือกเองตอนสั่ง"}>
+              <Segmented
+                className="w-full"
+                value={form.qr_payment_mode}
+                onChange={(v) => setForm({ ...form, qr_payment_mode: v })}
+                options={[["BEFORE", "จ่ายก่อน"], ["AFTER", "จ่ายทีหลัง"], ["BOTH", "ให้ลูกค้าเลือก"]] as const}
+              />
+            </Field>
             <Field label="ตัวย่อเลขออเดอร์" hint={`ตัวอย่าง #${form.order_prefix || "CC"}-012`}>
               <Input maxLength={5} value={form.order_prefix} onChange={(e) => setForm({ ...form, order_prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} />
             </Field>
@@ -72,6 +83,9 @@ export default function SettingsScreen({
               <Button variant="outline" size="icon" onClick={() => copy(menuUrl)} aria-label="คัดลอก"><Copy className="h-4 w-4" /></Button>
             </div>
             <a href={menuUrl} target="_blank" className="inline-block text-sm text-brand-700 underline">เปิดหน้าลูกค้า ↗</a>
+            <Link href="/tables" className="flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">
+              <Armchair className="h-4 w-4 text-brand-600" /> ชื่อโต๊ะดึงจากผังโต๊ะ ({tableNames.length} โต๊ะ) — แก้ไขผังได้ที่หน้า “ผังโต๊ะ”
+            </Link>
             <Field label="รายชื่อโต๊ะ/จุดวาง QR (บรรทัดละ 1)">
               <Textarea rows={5} value={tables} onChange={(e) => setTables(e.target.value)} />
             </Field>

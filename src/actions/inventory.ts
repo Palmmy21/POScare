@@ -90,3 +90,42 @@ export async function fetchStockLogs(ingredientId: string): Promise<StockLog[]> 
     [ingredientId, store.id],
   );
 }
+
+/* ------------------------------ receipt scan (AI OCR) ------------------------------ */
+
+export async function scanReceipt(input: { data: string; mediaType: string }) {
+  const { store, role } = await requireStore();
+  if (role === "cashier") return { ok: false as const, error: "เฉพาะผู้จัดการร้าน" };
+  const mediaType = input.mediaType as "image/jpeg" | "image/png" | "image/webp";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mediaType)) return { ok: false as const, error: "รองรับเฉพาะรูป JPG / PNG / WebP" };
+  if (input.data.length > 6_000_000) return { ok: false as const, error: "รูปใหญ่เกินไป" };
+  const { scanReceiptImage, ReceiptOcrUnavailable } = await import("@/lib/receipt-ocr");
+  try {
+    const ingredients = await query<{ id: string; name: string; unit: string }>("select id, name, unit from ingredients where store_id = $1 order by name", [store.id]);
+    return { ok: true as const, data: await scanReceiptImage({ data: input.data, mediaType }, ingredients) };
+  } catch (e) {
+    if (e instanceof ReceiptOcrUnavailable) return { ok: false as const, error: e.message, setup: true };
+    console.error("[receipt-ocr]", e);
+    return { ok: false as const, error: e instanceof Error && /[ก-๙]/.test(e.message) ? e.message : "สแกนไม่สำเร็จ ลองใหม่อีกครั้ง" };
+  }
+}
+
+export async function restockMany(input: {
+  note: string;
+  items: { ingredient_id?: string | null; new_ingredient?: { name: string; unit: string } | null; quantity: number; total_cost: number }[];
+}) {
+  const { store, userId, role } = await requireStore();
+  if (role === "cashier") return { ok: false as const, error: "เฉพาะผู้จัดการร้าน" };
+  try {
+    const n = await rpc<number>("restock_many", {
+      p_user_id: userId,
+      p_store_id: store.id,
+      p_items: input.items.map((i) => (i.ingredient_id ? { ingredient_id: i.ingredient_id, quantity: i.quantity, total_cost: i.total_cost } : { new_ingredient: i.new_ingredient, quantity: i.quantity, total_cost: i.total_cost })),
+      p_note: input.note,
+    });
+    revalidatePath("/inventory");
+    return { ok: true as const, data: n };
+  } catch (e) {
+    return { ok: false as const, error: rpcErrorMessage(e as Error) };
+  }
+}

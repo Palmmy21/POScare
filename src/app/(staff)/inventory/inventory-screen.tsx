@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, History, PackagePlus, Pencil, Plus, Search, Trash2, ClipboardCheck } from "lucide-react";
+import { AlertTriangle, History, PackagePlus, Pencil, Plus, Search, Trash2, ClipboardCheck, ScanLine } from "lucide-react";
+import ReceiptScanDialog from "./receipt-scan";
 import { deleteIngredient, fetchStockLogs, recordStockChange, restock, saveIngredient } from "@/actions/inventory";
 import { cn, formatNum, formatTHB } from "@/lib/utils";
 import type { Ingredient, StockLog } from "@/lib/types";
@@ -30,6 +31,7 @@ export default function InventoryScreen({ ingredients, canEdit }: { ingredients:
   const [stockIn, setStockIn] = useState<Row | null>(null);
   const [change, setChange] = useState<{ row: Row; type: "WASTE" | "ADJUST" } | null>(null);
   const [logs, setLogs] = useState<{ row: Row; logs: StockLog[] } | null>(null);
+  const [scan, setScan] = useState(false);
 
   const list = useMemo(
     () => ingredients.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()) && (!onlyLow || i.current_stock <= i.min_stock)),
@@ -53,9 +55,14 @@ export default function InventoryScreen({ ingredients, canEdit }: { ingredients:
           </p>
         </div>
         {canEdit && (
-          <Button onClick={() => setEditing({ unit: "g", min_stock: 0 })}>
-            <Plus className="h-5 w-5" /> เพิ่มวัตถุดิบ
-          </Button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setScan(true)}>
+              <ScanLine className="h-5 w-5" /> สแกนบิล AI
+            </Button>
+            <Button className="flex-1 sm:flex-none" onClick={() => setEditing({ unit: "g", min_stock: 0 })}>
+              <Plus className="h-5 w-5" /> เพิ่มวัตถุดิบ
+            </Button>
+          </div>
         )}
       </div>
 
@@ -74,7 +81,59 @@ export default function InventoryScreen({ ingredients, canEdit }: { ingredients:
         <Input className="pl-10" placeholder="ค้นหาวัตถุดิบ" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      <Card className="overflow-x-auto">
+      <div className="space-y-2 md:hidden">
+        {list.map((i) => {
+          const perDay = i.used_14d / 14;
+          const days = perDay > 0 ? i.current_stock / perDay : null;
+          const low = i.current_stock <= i.min_stock;
+          return (
+            <Card key={i.id} className={cn("p-3", low && "border-red-200 bg-red-50/60")}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{i.name}</div>
+                  <div className="text-xs text-stone-500">
+                    Min {formatNum(i.min_stock)} · {i.cost_per_unit < 1 ? `฿${i.cost_per_unit.toFixed(4)}` : formatTHB(i.cost_per_unit)}/{i.unit}
+                    {days !== null && <> · พอใช้ <span className={cn("font-medium", days < 2 ? "text-red-600" : days < 7 ? "text-amber-600" : "text-emerald-700")}>{days.toFixed(1)} วัน</span></>}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <span className={cn("text-lg font-bold tabular-nums", low ? "text-red-600" : "text-stone-900")}>{formatNum(i.current_stock)}</span>{" "}
+                  <span className="text-xs text-stone-500">{i.unit}</span>
+                  {low && <div><Badge tone="red">ใกล้หมด</Badge></div>}
+                </div>
+              </div>
+              <div className="mt-2 flex gap-1">
+                {canEdit && (
+                  <Button size="sm" variant="success" className="flex-1" onClick={() => setStockIn(i)}>
+                    <PackagePlus className="h-4 w-4" /> รับเข้า
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button size="sm" variant="outline" onClick={() => setChange({ row: i, type: "WASTE" })} aria-label="บันทึกของเสีย">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button size="sm" variant="outline" onClick={() => setChange({ row: i, type: "ADJUST" })} aria-label="ปรับยอด">
+                    <ClipboardCheck className="h-4 w-4" />
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={async () => setLogs({ row: i, logs: await fetchStockLogs(i.id) })} aria-label="ประวัติ">
+                  <History className="h-4 w-4" />
+                </Button>
+                {canEdit && (
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(i)} aria-label="แก้ไข">
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </Card>
+          );
+        })}
+        {list.length === 0 && <p className="py-10 text-center text-stone-400">ไม่มีรายการ</p>}
+      </div>
+
+      <Card className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="bg-stone-50 text-left text-stone-500">
             <tr>
@@ -150,13 +209,14 @@ export default function InventoryScreen({ ingredients, canEdit }: { ingredients:
         </table>
       </Card>
 
+      {scan && <ReceiptScanDialog ingredients={ingredients} onClose={() => setScan(false)} onDone={(m) => { setScan(false); done(m); }} />}
       {editing && <IngredientForm initial={editing} onClose={() => setEditing(null)} onDone={(m) => { setEditing(null); done(m); }} />}
       {stockIn && <StockInForm row={stockIn} onClose={() => setStockIn(null)} onDone={(m) => { setStockIn(null); done(m); }} />}
       {change && <ChangeForm {...change} onClose={() => setChange(null)} onDone={(m) => { setChange(null); done(m); }} />}
 
       <Modal open={!!logs} onClose={() => setLogs(null)} title={logs ? `ประวัติ: ${logs.row.name}` : ""} className="sm:max-w-2xl">
         {logs && (
-          <table className="w-full text-sm">
+          <div className="-mx-1 overflow-x-auto"><table className="w-full min-w-[460px] text-sm">
             <thead className="text-left text-stone-500">
               <tr>
                 <th className="py-2">เวลา</th>
@@ -179,7 +239,7 @@ export default function InventoryScreen({ ingredients, canEdit }: { ingredients:
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Modal>
     </div>

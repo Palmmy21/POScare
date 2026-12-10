@@ -52,6 +52,12 @@ export function rpcErrorMessage(err: { message?: string } | null | undefined): s
     NAME_REQUIRED: "กรุณาใส่ชื่อเมนู",
     SIZE_NAME_REQUIRED: "กรุณาตั้งชื่อไซซ์ให้ครบ",
     TENANT_MISMATCH: "ข้อมูลไม่ตรงกับร้าน กรุณารีเฟรช",
+    INVALID_PHONE: "เบอร์โทรไม่ถูกต้อง (9–10 หลัก)",
+    TABLE_NOT_FOUND: "ไม่พบโต๊ะนี้",
+    TABLE_HAS_UNPAID: "โต๊ะนี้ยังมีบิลค้างชำระ",
+    NOTHING_TO_PAY: "ไม่มีบิลที่ต้องชำระ",
+    DUPLICATE_NAME: "ชื่อโต๊ะซ้ำกัน",
+    INVALID_INPUT: "ข้อมูลไม่ถูกต้อง",
   };
   if (msg.includes("duplicate key") && msg.includes("slug")) return "ลิงก์ร้าน (slug) นี้ถูกใช้แล้ว";
   return map[code?.trim()] ?? msg;

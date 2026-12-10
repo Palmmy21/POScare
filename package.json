@@ -8,9 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs"
+    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs && node scripts/test-tables.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@electric-sql/pglite": "^0.6.3",
     "@neondatabase/serverless": "^1.2.2",
     "clsx": "^2.1.1",

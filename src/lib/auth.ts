@@ -63,7 +63,7 @@ export const requireStore = cache(async (): Promise<StoreContext> => {
   const user = await getUser();
   if (!user) redirect("/login");
   const rows = await query<Store & { role: MemberRole }>(
-    `select s.id, s.name, s.slug, s.promptpay_id, s.order_prefix, s.timezone, s.api_key_hash, m.role
+    `select s.id, s.name, s.slug, s.promptpay_id, s.order_prefix, s.timezone, s.api_key_hash, s.qr_payment_mode, m.role
        from store_members m join stores s on s.id = m.store_id
       where m.user_id = $1 order by m.created_at`,
     [user.id],

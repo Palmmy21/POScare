@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Banknote, ChevronRight, MapPin, Minus, Plus, QrCode, Receipt, Search, ShoppingBag, X } from "lucide-react";
+import { Banknote, ChevronRight, Clock, MapPin, Minus, Plus, QrCode, Receipt, Search, ShoppingBag, X } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { cn, formatTHB } from "@/lib/utils";
-import type { PaymentMethod, PublicMenu, PublicProduct } from "@/lib/types";
+import type { PublicMenu, PublicProduct } from "@/lib/types";
 import { placeCustomerOrder } from "@/actions/orders";
 import { ProductImage, priceLabel } from "@/components/menu/product-tile";
 import { ModifierDialog } from "@/components/menu/modifier-dialog";
@@ -22,7 +22,11 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
   const cart = useCart();
   const [picking, setPicking] = useState<PublicProduct | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [pay, setPay] = useState<PaymentMethod>(menu.store.has_promptpay ? "PROMPTPAY" : "CASH");
+  const mode = menu.store.qr_payment_mode ?? "BEFORE";
+  const [pay, setPay] = useState<"PROMPTPAY" | "CASH" | "LATER">(mode === "AFTER" ? "LATER" : menu.store.has_promptpay ? "PROMPTPAY" : "CASH");
+  const [phone, setPhone] = useState("");
+  const [custName, setCustName] = useState("");
+  const tables = menu.store.tables ?? [];
   const [tableLabel, setTableLabel] = useState(table ?? "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,7 +89,20 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
 
   async function submit() {
     setBusy(true);
-    const res = await placeCustomerOrder({ slug: menu.store.slug, items: cart.toItems(), payment_method: pay, table_label: tableLabel, note });
+    const digits = phone.replace(/\D/g, "");
+    if (digits && !/^[0-9]{9,10}$/.test(digits)) {
+      setBusy(false);
+      return toast("เบอร์โทรไม่ถูกต้อง", "error");
+    }
+    const res = await placeCustomerOrder({
+      slug: menu.store.slug,
+      items: cart.toItems(),
+      payment_method: pay === "LATER" ? null : pay,
+      pay_later: pay === "LATER",
+      table_label: tableLabel,
+      note,
+      customer: digits ? { phone: digits, name: custName.trim() } : null,
+    });
     if (!res.ok) {
       toast(res.error, "error");
       setBusy(false);
@@ -115,8 +132,8 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
-            {menu.store.has_promptpay ? <QrCode className="h-3.5 w-3.5" /> : <Banknote className="h-3.5 w-3.5" />}
-            {menu.store.has_promptpay ? "PromptPay หรือเงินสด" : "ชำระเงินสดที่เคาน์เตอร์"}
+            {mode === "AFTER" ? <Clock className="h-3.5 w-3.5" /> : menu.store.has_promptpay ? <QrCode className="h-3.5 w-3.5" /> : <Banknote className="h-3.5 w-3.5" />}
+            {mode === "AFTER" ? "ทานก่อน จ่ายทีหลัง" : mode === "BOTH" ? "จ่ายก่อนหรือหลังทานก็ได้" : menu.store.has_promptpay ? "PromptPay หรือเงินสด" : "ชำระเงินสดที่เคาน์เตอร์"}
           </span>
           {lastOrder && (
             <Link href={`/s/${menu.store.slug}/order/${lastOrder}`} className="ml-auto inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-brand-700">
@@ -298,8 +315,27 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
 
             <div className="space-y-3">
               <div>
-                <label htmlFor="table-label" className="mb-1.5 block text-[13px] font-medium text-stone-600">โต๊ะ / ชื่อเรียก</label>
-                <Input id="table-label" value={tableLabel} maxLength={30} onChange={(e) => setTableLabel(e.target.value)} placeholder="เช่น โต๊ะ 4 หรือ คุณเอ" />
+                <label htmlFor="table-label" className="mb-1.5 block text-[13px] font-medium text-stone-600">โต๊ะ</label>
+                {table && tables.some((t) => t.toLowerCase() === table.toLowerCase()) ? (
+                  <div className="flex h-11 items-center gap-2 rounded-xl bg-stone-50 px-3 font-semibold ring-1 ring-stone-200"><MapPin className="h-4 w-4 text-brand-600" /> {table}</div>
+                ) : tables.length > 0 ? (
+                  <select id="table-label" value={tableLabel} onChange={(e) => setTableLabel(e.target.value)} className="h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-[15px]">
+                    <option value="">กลับบ้าน / ไม่ระบุโต๊ะ</option>
+                    {tables.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                ) : (
+                  <Input id="table-label" value={tableLabel} maxLength={30} onChange={(e) => setTableLabel(e.target.value)} placeholder="เช่น โต๊ะ 4 หรือ คุณเอ" />
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="cust-phone" className="mb-1.5 block text-[13px] font-medium text-stone-600">เบอร์โทร (สะสมแต้ม)</label>
+                  <Input id="cust-phone" inputMode="tel" autoComplete="tel" value={phone} maxLength={12} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} placeholder="ไม่บังคับ" />
+                </div>
+                <div>
+                  <label htmlFor="cust-name" className="mb-1.5 block text-[13px] font-medium text-stone-600">ชื่อ</label>
+                  <Input id="cust-name" autoComplete="given-name" value={custName} maxLength={60} onChange={(e) => setCustName(e.target.value)} placeholder="ไม่บังคับ" />
+                </div>
               </div>
               <div>
                 <label htmlFor="order-note" className="mb-1.5 block text-[13px] font-medium text-stone-600">หมายเหตุถึงร้าน</label>
@@ -310,10 +346,15 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
             <div>
               <div className="mb-2 text-[13px] font-medium text-stone-600">วิธีชำระเงิน</div>
               <div className="space-y-2">
-                {menu.store.has_promptpay && (
-                  <PayOption active={pay === "PROMPTPAY"} onClick={() => setPay("PROMPTPAY")} icon={<QrCode className="h-5 w-5" />} label="สแกนจ่าย PromptPay" sub="ระบบสร้าง QR ตามยอดให้หลังสั่ง" />
+                {mode !== "BEFORE" && (
+                  <PayOption active={pay === "LATER"} onClick={() => setPay("LATER")} icon={<Clock className="h-5 w-5" />} label="ทานก่อน จ่ายทีหลัง" sub="ส่งเข้าครัวทันที เรียกพนักงานเช็คบิลเมื่อทานเสร็จ" />
                 )}
-                <PayOption active={pay === "CASH"} onClick={() => setPay("CASH")} icon={<Banknote className="h-5 w-5" />} label="ชำระที่เคาน์เตอร์" sub="เงินสด หรือแจ้งพนักงาน" />
+                {mode !== "AFTER" && menu.store.has_promptpay && (
+                  <PayOption active={pay === "PROMPTPAY"} onClick={() => setPay("PROMPTPAY")} icon={<QrCode className="h-5 w-5" />} label="จ่ายก่อน · สแกน PromptPay" sub="ระบบสร้าง QR ตามยอดให้หลังสั่ง" />
+                )}
+                {mode !== "AFTER" && (
+                  <PayOption active={pay === "CASH"} onClick={() => setPay("CASH")} icon={<Banknote className="h-5 w-5" />} label="จ่ายก่อน · ที่เคาน์เตอร์" sub="เงินสด หรือแจ้งพนักงาน" />
+                )}
               </div>
             </div>
 

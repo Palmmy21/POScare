@@ -11,6 +11,61 @@ export interface Store {
   order_prefix: string;
   timezone: string;
   api_key_hash?: string | null;
+  qr_payment_mode: QrPaymentMode;
+}
+
+export type QrPaymentMode = "BEFORE" | "AFTER" | "BOTH";
+export type TableShape = "square" | "round" | "rect";
+
+export interface DiningTable { id?: string; name: string; zone: string; seats: number; shape: TableShape; x: number; y: number; is_active: boolean }
+
+export interface BoardOrder {
+  id: string;
+  order_number: string;
+  status: OrderStatus;
+  source: OrderSource;
+  total_amount: number;
+  paid: boolean;
+  seen: boolean;
+  payment_method: PaymentMethod | null;
+  created_at: string;
+  customer_note: string | null;
+  items: { name: string; quantity: number; unit_price: number; modifiers: PublicModifier[]; note: string | null }[] | null;
+}
+export interface BoardTable extends Required<DiningTable> { sort_order: number; orders: BoardOrder[] }
+
+export interface PulseOrder { id: string; order_number: string; table_label: string | null; table_id: string | null; total_amount: number; status: OrderStatus; paid: boolean; created_at: string }
+export interface Pulse { unseen: PulseOrder[]; pending_payment: number; open_tabs: number; low_stock: number }
+
+export interface CustomerStat {
+  id: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  birthday: string | null;
+  created_at: string;
+  visits: number;
+  total_spent: number;
+  avg_ticket: number;
+  last_visit: string | null;
+  first_visit: string | null;
+  points: number;
+}
+
+export interface Expense { id: string; spent_on: string; category: string; amount: number; note: string | null }
+
+export interface ProfitLoss {
+  revenue: number;
+  cogs: number;
+  gross_profit: number;
+  orders: number;
+  unpaid: number;
+  waste: number;
+  shrinkage: number;
+  purchases: number;
+  expenses: number;
+  expenses_by_category: { category: string; amount: number }[];
+  net_profit: number;
 }
 
 export interface Category { id: string; store_id: string; name: string; sort_order: number }
@@ -77,6 +132,10 @@ export interface Order {
   stock_restored: boolean;
   paid_at: string | null;
   created_at: string;
+  table_id?: string | null;
+  customer_id?: string | null;
+  customer_name?: string | null;
+  seen_at?: string | null;
   order_items?: OrderItem[];
 }
 
@@ -109,7 +168,7 @@ export interface PublicProduct {
   modifier_groups: PublicModifierGroup[];
 }
 export interface PublicMenu {
-  store: { id: string; name: string; slug: string; has_promptpay: boolean };
+  store: { id: string; name: string; slug: string; has_promptpay: boolean; qr_payment_mode: QrPaymentMode; tables: string[] };
   categories: { id: string; name: string }[];
   products: PublicProduct[];
 }

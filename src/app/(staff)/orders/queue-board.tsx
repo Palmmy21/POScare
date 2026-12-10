@@ -1,9 +1,11 @@
 "use client";
-import { useRef, useState } from "react";
-import { Bell, BellOff, QrCode, Store, Banknote, ChefHat, CheckCheck, BellRing, XCircle, StickyNote } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, BellOff, QrCode, Store, Banknote, ChefHat, CheckCheck, BellRing, XCircle, StickyNote, Check, Receipt, Star } from "lucide-react";
 import { confirmPayment, fetchQueue, setOrderStatus, voidOrder } from "@/actions/orders";
+import { ackOrders } from "@/actions/tables";
 import { usePolling } from "@/lib/use-polling";
-import { playNewOrderChime, unlockAudio } from "@/lib/sound";
+import { usePulse } from "@/components/staff/pulse";
+import { SettleDialog } from "@/components/staff/settle-dialog";
 import { cn, formatTHB, formatTime } from "@/lib/utils";
 import { STATUS_LABEL, type Order, type OrderStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -23,29 +25,25 @@ const COLUMNS: { status: OrderStatus; title: string; tone: string }[] = [
 
 const VOID_REASONS = ["ลูกค้ายกเลิก", "ไม่ได้ชำระเงิน", "คีย์ผิด", "ของหมด"];
 
-export default function QueueBoard({ initial }: { initial: Queue }) {
+export default function QueueBoard({ initial, promptpayId }: { initial: Queue; promptpayId: string | null }) {
   const toast = useToast();
+  const { sound, setSound, tick, refresh: refreshPulse } = usePulse();
   const [queue, setQueue] = useState(initial);
-  const [sound, setSound] = useState(false);
-  const known = useRef(new Set(initial.active.map((o) => o.id)));
-  const [paying, setPaying] = useState<Order | null>(null);
-  const [cash, setCash] = useState("");
+  const [paying, setPaying] = useState<Order[] | null>(null);
   const [voiding, setVoiding] = useState<Order | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
 
   async function refresh() {
-    const next = await fetchQueue();
-    const fresh = next.active.filter((o) => !known.current.has(o.id));
-    if (fresh.length) {
-      if (sound) playNewOrderChime();
-      fresh.forEach((o) => known.current.add(o.id));
-      toast(`ออเดอร์ใหม่ ${fresh.map((o) => "#" + o.order_number).join(", ")}`, "info");
-    }
-    setQueue(next);
+    setQueue(await fetchQueue());
   }
-  usePolling(refresh, 3000);
+  usePolling(refresh, 4000);
+  useEffect(() => {
+    if (tick) void refresh();
+  }, [tick]);
+  const unpaid = queue.active.filter((o) => !o.paid_at && o.status !== "PENDING");
+  const unpaidTotal = unpaid.reduce((a, o) => a + Number(o.total_amount), 0);
 
   async function run(id: string, fn: () => Promise<{ ok: boolean; error?: string }>, okMsg?: string) {
     setBusy(id);
@@ -54,30 +52,45 @@ export default function QueueBoard({ initial }: { initial: Queue }) {
     if (!res.ok) toast(res.error ?? "ผิดพลาด", "error");
     else if (okMsg) toast(okMsg);
     await refresh();
+    await refreshPulse();
     return res.ok;
   }
 
-  const cashNum = Number(cash || 0);
-
   return (
-    <div className="flex h-[calc(100dvh-62px)] flex-col md:h-dvh">
+    <div className="flex h-full flex-col">
       <header className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl font-bold">คิวออเดอร์รวม</h1>
-          <p className="text-sm text-stone-500">QR ลูกค้า + หน้าร้าน · อัปเดตอัตโนมัติทุก 3 วินาที</p>
+          <p className="truncate text-sm text-stone-500">QR ลูกค้า + หน้าร้าน · อัปเดตอัตโนมัติ</p>
         </div>
-        <Button
-          variant={sound ? "success" : "outline"}
-          onClick={() => {
-            unlockAudio();
-            if (!sound) playNewOrderChime();
-            setSound(!sound);
-          }}
-        >
-          {sound ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
-          {sound ? "เสียงแจ้งเตือนเปิด" : "เปิดเสียงแจ้งเตือน"}
+        <Button size="sm" variant={sound ? "success" : "outline"} onClick={() => setSound(!sound)} className="shrink-0">
+          {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+          <span className="hidden sm:inline">{sound ? "เสียงเตือนเปิด" : "เปิดเสียงเตือน"}</span>
         </Button>
       </header>
+
+      {unpaid.length > 0 && (
+        <div className="border-b border-amber-200 bg-amber-50 px-3 py-2">
+          <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-amber-900">
+            <Receipt className="h-4 w-4" /> บิลค้างชำระ (จ่ายทีหลัง) {unpaid.length} บิล · <span className="tabular">{formatTHB(unpaidTotal)}</span>
+          </div>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+            {Object.values(
+              unpaid.reduce<Record<string, Order[]>>((acc, o) => {
+                const k = o.table_id ?? o.table_label ?? o.id;
+                (acc[k] ??= []).push(o);
+                return acc;
+              }, {}),
+            ).map((group) => (
+              <button key={group[0].id} onClick={() => setPaying(group)} className="flex shrink-0 items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-left text-sm shadow-soft ring-1 ring-amber-200 active:scale-95">
+                <span className="font-semibold">{group[0].table_label ?? `#${group[0].order_number}`}</span>
+                <span className="tabular text-amber-800">{formatTHB(group.reduce((a, o) => a + Number(o.total_amount), 0))}</span>
+                <span className="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white">เก็บเงิน</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((col) => {
@@ -91,9 +104,14 @@ export default function QueueBoard({ initial }: { initial: Queue }) {
               <div className="flex-1 space-y-3 overflow-y-auto px-3 pb-3">
                 {orders.map((o) => (
                   <OrderCard key={o.id} order={o}>
+                    {!o.seen_at && (
+                      <Button variant="destructive" className="mb-2 w-full" disabled={busy === o.id} onClick={() => run(o.id, () => ackOrders([o.id]), `รับ #${o.order_number} แล้ว`)}>
+                        <Check className="h-5 w-5" /> รับออเดอร์
+                      </Button>
+                    )}
                     {o.status === "PENDING" && (
                       <div className="grid grid-cols-2 gap-2">
-                        <Button variant="success" disabled={busy === o.id} onClick={() => { setCash(""); setPaying(o); }}>
+                        <Button variant="success" disabled={busy === o.id} onClick={() => setPaying([o])}>
                           <Banknote className="h-5 w-5" /> รับเงินสด
                         </Button>
                         <Button disabled={busy === o.id} onClick={() => run(o.id, () => confirmPayment(o.id, "PROMPTPAY"), `#${o.order_number} ยืนยันยอดโอนแล้ว`)}>
@@ -113,7 +131,12 @@ export default function QueueBoard({ initial }: { initial: Queue }) {
                     )}
                     {o.status === "READY" && (
                       <Button variant="outline" className="w-full" disabled={busy === o.id} onClick={() => run(o.id, () => setOrderStatus(o.id, "COMPLETED"))}>
-                        <CheckCheck className="h-5 w-5" /> ลูกค้ารับแล้ว
+                        <CheckCheck className="h-5 w-5" /> เสิร์ฟแล้ว
+                      </Button>
+                    )}
+                    {!o.paid_at && o.status !== "PENDING" && (
+                      <Button variant="outline" className="mt-2 w-full border-amber-300 text-amber-900" onClick={() => setPaying([o])}>
+                        <Receipt className="h-4 w-4" /> เก็บเงิน {formatTHB(o.total_amount)}
                       </Button>
                     )}
                     <button className="mt-1 w-full text-center text-xs text-stone-400 hover:text-red-600" onClick={() => { setReason(""); setVoiding(o); }}>
@@ -144,40 +167,19 @@ export default function QueueBoard({ initial }: { initial: Queue }) {
         )}
       </div>
 
-      <Modal open={!!paying} onClose={() => setPaying(null)} title={paying ? `รับเงินสด #${paying.order_number}` : ""}>
-        {paying && (
-          <div className="space-y-4">
-            <div className="flex justify-between text-lg">
-              <span>ยอดบิล</span>
-              <b className="text-2xl">{formatTHB(paying.total_amount)}</b>
-            </div>
-            <Input inputMode="decimal" autoFocus className="h-16 text-center text-3xl font-bold" placeholder="รับเงินมา" value={cash} onChange={(e) => setCash(e.target.value.replace(/[^0-9.]/g, ""))} />
-            <div className="grid grid-cols-4 gap-2">
-              {[paying.total_amount, 100, 500, 1000].filter((v, i, a) => v >= paying.total_amount && a.indexOf(v) === i).map((v) => (
-                <Button key={v} variant="outline" onClick={() => setCash(String(v))}>
-                  {v === paying.total_amount ? "พอดี" : v}
-                </Button>
-              ))}
-            </div>
-            <div className="rounded-2xl bg-emerald-50 p-4 text-center text-emerald-800">
-              <div className="text-sm">เงินทอน</div>
-              <div className="text-4xl font-black">{formatTHB(Math.max(0, (cashNum || paying.total_amount) - paying.total_amount))}</div>
-            </div>
-            <Button
-              size="xl"
-              variant="success"
-              className="w-full"
-              disabled={!!cash && cashNum < paying.total_amount}
-              onClick={async () => {
-                const ok = await run(paying.id, () => confirmPayment(paying.id, "CASH", cashNum || paying.total_amount), `#${paying.order_number} รับเงินแล้ว ส่งเข้าครัว`);
-                if (ok) setPaying(null);
-              }}
-            >
-              ยืนยันรับเงิน & ส่งเข้าครัว
-            </Button>
-          </div>
-        )}
-      </Modal>
+      <SettleDialog
+        open={!!paying}
+        onClose={() => setPaying(null)}
+        title={paying ? (paying.length > 1 ? `เก็บเงิน ${paying[0].table_label ?? ""}` : `เก็บเงิน #${paying[0].order_number}`) : ""}
+        orderIds={paying?.map((o) => o.id) ?? []}
+        total={paying?.reduce((a, o) => a + Number(o.total_amount), 0) ?? 0}
+        promptpayId={promptpayId}
+        onDone={async () => {
+          setPaying(null);
+          await refresh();
+          await refreshPulse();
+        }}
+      />
 
       <Modal open={!!voiding} onClose={() => setVoiding(null)} title={voiding ? `ยกเลิกบิล #${voiding.order_number}` : ""}>
         {voiding && (
@@ -217,7 +219,7 @@ export default function QueueBoard({ initial }: { initial: Queue }) {
 function OrderCard({ order: o, children }: { order: Order; children: React.ReactNode }) {
   const mins = Math.floor((Date.now() - new Date(o.created_at).getTime()) / 60000);
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-3 shadow-sm">
+    <div className={cn("rounded-xl border bg-white p-3 shadow-sm", !o.seen_at ? "border-red-400 ring-2 ring-red-400/60" : "border-stone-200")}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-2xl font-black leading-none">#{o.order_number}</div>
@@ -226,6 +228,9 @@ function OrderCard({ order: o, children }: { order: Order; children: React.React
               {o.source === "QR" ? <QrCode className="h-3 w-3" /> : <Store className="h-3 w-3" />} {o.source === "QR" ? "QR" : "หน้าร้าน"}
             </Badge>
             {o.table_label && <Badge tone="brand">{o.table_label}</Badge>}
+            {!o.seen_at && <Badge tone="red" className="animate-pulse">ใหม่</Badge>}
+            {!o.paid_at && o.status !== "PENDING" && <Badge tone="amber">จ่ายทีหลัง</Badge>}
+            {o.customer_name && <Badge tone="green"><Star className="h-3 w-3" />{o.customer_name}</Badge>}
           </div>
         </div>
         <div className="text-right">

@@ -5,7 +5,7 @@ import QueueBoard from "./queue-board";
 export const metadata = { title: "คิวออเดอร์" };
 
 export default async function OrdersPage() {
-  await requireStore();
+  const { store } = await requireStore();
   const initial = await fetchQueue();
-  return <QueueBoard initial={initial} />;
+  return <QueueBoard initial={initial} promptpayId={store.promptpay_id} />;
 }

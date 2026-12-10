@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, ChefHat, Clock, BellRing, XCircle } from "lucide-react";
+import { ArrowLeft, Check, ChefHat, Clock, BellRing, XCircle, Receipt } from "lucide-react";
 import { getPublicOrder } from "@/actions/orders";
 import { usePolling } from "@/lib/use-polling";
 import { cn, formatTHB, formatTime } from "@/lib/utils";
@@ -30,7 +30,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
   usePolling(async () => {
     const next = await getPublicOrder(order.id);
     if (next) setOrder(next);
-  }, finished ? null : 3000);
+  }, finished && order.paid ? null : 3000);
 
   useEffect(() => {
     if (order.status === "READY" && prev.current !== "READY") navigator.vibrate?.([300, 150, 300]);
@@ -83,6 +83,21 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
         {order.status === "READY" && <div className="mt-5 text-xl font-bold text-emerald-700">อาหารพร้อมแล้ว รับที่เคาน์เตอร์ได้เลย</div>}
       </Card>
 
+      {!order.paid && order.status !== "PENDING" && order.status !== "CANCELLED" && (
+        <Card className="mt-4 flex items-center gap-3 border-amber-200 bg-amber-50 p-4">
+          <Receipt className="h-6 w-6 shrink-0 text-amber-700" />
+          <div className="text-sm text-amber-950">
+            <div className="font-semibold">ทานก่อน จ่ายทีหลัง · ยอด {formatTHB(order.total_amount)}</div>
+            ทานเสร็จแล้วเรียกพนักงานเช็คบิลได้เลย
+          </div>
+        </Card>
+      )}
+      {order.paid && order.status !== "CANCELLED" && order.status !== "PENDING" && (
+        <div className="mt-3 flex items-center justify-center gap-1.5 text-sm font-medium text-emerald-700">
+          <Check className="h-4 w-4" /> ชำระเงินแล้ว ขอบคุณค่ะ
+        </div>
+      )}
+
       {order.status === "PENDING" && (
         <Card className="mt-4 p-5">
           {order.payment_method === "PROMPTPAY" && order.store.promptpay_id ? (
@@ -125,7 +140,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
       </Card>
 
       <div className="mt-6 text-center">
-        <Link href={`/s/${order.store.slug}`} className="font-medium text-brand-700 hover:underline">
+        <Link href={`/s/${order.store.slug}${order.table_label ? `?t=${encodeURIComponent(order.table_label)}` : ""}`} className="font-medium text-brand-700 hover:underline">
           <ArrowLeft className="mr-1 inline h-4 w-4" /> สั่งเพิ่ม
         </Link>
       </div>
