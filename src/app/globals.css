@@ -86,4 +86,9 @@ input[type="number"] { -moz-appearance: textfield; }
 
 @media print {
   .no-print { display: none !important; }
+  /* the staff shell is a fixed-height scroller on screen; let printed sheets flow across pages */
+  html, body, .h-dvh, #main { height: auto !important; overflow: visible !important; }
+  #main { display: block !important; }
+  @page { size: A4; margin: 10mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

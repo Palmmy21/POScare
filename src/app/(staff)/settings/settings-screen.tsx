@@ -1,15 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
-import { Copy, KeyRound, Printer, Database, Armchair } from "lucide-react";
+import { Copy, KeyRound, Database, Armchair, Palette } from "lucide-react";
 import { generateApiKey, updateStore } from "@/actions/settings";
 import { bangkokToday } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, Segmented } from "@/components/ui/card";
 import type { QrPaymentMode } from "@/lib/types";
-import { Field, Input, Textarea } from "@/components/ui/input";
+import { Field, Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
 export default function SettingsScreen({
@@ -24,10 +23,8 @@ export default function SettingsScreen({
   const router = useRouter();
   const toast = useToast();
   const [form, setForm] = useState(store);
-  const [tables, setTables] = useState([...(tableNames.length ? tableNames : ["โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4"]), "กลับบ้าน"].join("\n"));
   const [apiKey, setApiKey] = useState<string | null>(null);
   const menuUrl = `${baseUrl}/s/${store.slug}`;
-  const tableList = tables.split("\n").map((t) => t.trim()).filter(Boolean);
   const copy = (s: string) => navigator.clipboard.writeText(s).then(() => toast("คัดลอกแล้ว"));
 
   return (
@@ -86,12 +83,9 @@ export default function SettingsScreen({
             <Link href="/tables" className="flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">
               <Armchair className="h-4 w-4 text-brand-600" /> ชื่อโต๊ะดึงจากผังโต๊ะ ({tableNames.length} โต๊ะ) — แก้ไขผังได้ที่หน้า “ผังโต๊ะ”
             </Link>
-            <Field label="รายชื่อโต๊ะ/จุดวาง QR (บรรทัดละ 1)">
-              <Textarea rows={5} value={tables} onChange={(e) => setTables(e.target.value)} />
-            </Field>
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" /> พิมพ์ QR ทุกโต๊ะ
-            </Button>
+            <Link href="/branding" className="flex items-center gap-2 rounded-xl bg-brand-50 p-3 text-sm font-medium text-brand-800 ring-1 ring-brand-200/70">
+              <Palette className="h-4 w-4" /> ธีมสี โลโก้ และออกแบบ/พิมพ์ป้าย QR ตั้งโต๊ะ →
+            </Link>
           </CardContent>
         </Card>
 
@@ -137,19 +131,6 @@ export default function SettingsScreen({
         </Card>
       </div>
 
-      {/* printable table QR sheet */}
-      <div className="hidden print:block">
-        <div className="grid grid-cols-2 gap-6">
-          {tableList.map((t) => (
-            <div key={t} className="flex break-inside-avoid flex-col items-center rounded-2xl border-2 border-stone-300 p-6">
-              <div className="text-xl font-bold">{store.name}</div>
-              <div className="mb-3 text-sm">สแกนเพื่อสั่งอาหาร</div>
-              <QRCodeSVG value={`${menuUrl}?t=${encodeURIComponent(t)}`} size={200} level="M" />
-              <div className="mt-3 text-2xl font-black">{t}</div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

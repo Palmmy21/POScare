@@ -1,4 +1,5 @@
 "use client";
+import { useBrand } from "@/components/branding/brand-context";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ChefHat, Clock, BellRing, XCircle, Receipt } from "lucide-react";
@@ -37,12 +38,19 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
     prev.current = order.status;
   }, [order.status]);
 
+  const brand = useBrand();
   const idx = stepIndex(order.status);
   const cancelled = order.status === "CANCELLED";
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-stone-50 p-4 pb-10">
-      <div className="mb-4 text-center text-sm text-stone-500">{order.store.name}</div>
+    <div className="mx-auto min-h-dvh max-w-md p-4 pb-10">
+      <div className="mb-4 flex items-center justify-center gap-2 text-sm font-medium text-stone-600">
+        {brand?.logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brand.logoUrl} alt="" className="h-8 w-8 rounded-lg bg-white object-contain p-0.5 shadow-soft" />
+        )}
+        {order.store.name}
+      </div>
 
       <Card className={cn("p-6 text-center", order.status === "READY" && "border-emerald-400 bg-emerald-50")}>
         <div className="text-sm text-stone-500">หมายเลขออเดอร์</div>

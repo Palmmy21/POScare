@@ -13,11 +13,13 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { useBrand } from "@/components/branding/brand-context";
 
 const TABS_H = 56; // sticky category bar height (px)
 
 export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table: string | null }) {
   const router = useRouter();
+  const brand = useBrand();
   const toast = useToast();
   const cart = useCart();
   const [picking, setPicking] = useState<PublicProduct | null>(null);
@@ -115,10 +117,17 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
   return (
     <div className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 shadow-soft">
       {/* ---------------- store header ---------------- */}
-      <header className="bg-brand-600 px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] text-white sm:px-6">
+      <header
+        className={cn("px-4 pb-8 pt-[max(1.5rem,env(safe-area-inset-top))] text-white sm:px-6", brand?.theme.header === "gradient" ? "bg-gradient-to-br from-brand-500 to-brand-800" : "bg-brand-600")}
+      >
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-xl font-bold text-brand-700">
-            {[...menu.store.name.replace(/^[เแโใไ]/, "")][0]}
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white text-xl font-bold text-brand-700 shadow-soft">
+            {brand?.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={brand.logoUrl} alt="" className="h-full w-full object-contain p-1" />
+            ) : (
+              [...menu.store.name.replace(/^[เแโใไ]/, "")][0]
+            )}
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-bold leading-tight tracking-tight">{menu.store.name}</h1>

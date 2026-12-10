@@ -12,6 +12,9 @@ export interface Store {
   timezone: string;
   api_key_hash?: string | null;
   qr_payment_mode: QrPaymentMode;
+  theme: unknown;
+  logo_url: string | null;
+  qr_design: unknown;
 }
 
 export type QrPaymentMode = "BEFORE" | "AFTER" | "BOTH";

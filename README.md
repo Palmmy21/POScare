@@ -18,7 +18,8 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 2. `.env.local` → `DATABASE_URL=postgresql://...` (see `.env.example`)
 3. `npm run db:migrate` (applies `db/migrations/*.sql`)
 4. Deploy to Vercel with the same `DATABASE_URL`, then sign up and create the store at `/onboarding`.
-5. Optional: set `ANTHROPIC_API_KEY` on Vercel to turn on **AI receipt OCR** (Inventory → สแกนบิล AI). Without it the rest of the app works and the dialog explains what to set.
+5. Optional: SMS for the sign-up OTP — `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM`, or `SMS_WEBHOOK_URL` (+ `SMS_WEBHOOK_TOKEN`) for any other provider. Without them sign-up runs in **test mode** and shows the code on screen.
+6. Optional: set `ANTHROPIC_API_KEY` on Vercel to turn on **AI receipt OCR** (Inventory → สแกนบิล AI). Without it the rest of the app works and the dialog explains what to set.
 
 ## Where things are
 
@@ -28,6 +29,9 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 | Demo data + 3 weeks of simulated sales | `db/migrations/002_demo_seed.sql` |
 | Product sizes (price + recipe per size), `save_product` | `db/migrations/003_product_sizes.sql` |
 | Floor plan, pay-later tabs, new-order alerts, CRM customers, expenses + P&L, bulk restock | `db/migrations/004_tables_paylater_crm_finance.sql` |
+| Phone OTP sign-up, store theme / logo / QR design columns | `db/migrations/005_signup_otp_branding.sql` |
+| Sign-up wizard (phone → OTP → account → store → payment → look) | `src/components/onboarding/wizard.tsx`, `src/actions/auth.ts` |
+| Customer-page theme, decorated table QR (SVG → PNG / print) | `src/lib/theme.ts`, `src/components/branding/*`, `src/app/(staff)/branding` |
 | AI receipt OCR (Claude, structured JSON output) | `src/lib/receipt-ocr.ts` |
 | New-order pulse (polled by the staff shell: sound, vibration, notification, red banner) | `src/app/api/staff/pulse`, `src/components/staff/pulse.tsx` |
 | Customer QR menu / order tracking | `src/app/s/[slug]` |
@@ -41,6 +45,8 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 ## Design notes
 
 - **Floor plan & alerts**: managers draw the plan (drag on a 24×24 grid, zones, shapes). A QR order is "unseen" until a staff member accepts it; the staff shell polls `/api/staff/pulse` (4s visible / 15s hidden) and rings, vibrates, shows a browser notification and a flashing red banner, and the table blinks red on the plan.
+- **Sign-up**: 7-step wizard. A 4-digit OTP (hashed, 5-minute expiry, 5 attempts, 60 s resend cooldown, per-phone and per-IP hourly limits) proves the phone; the verified state lives in a short-lived httpOnly cookie that account creation consumes. Login accepts email or phone.
+- **Branding**: one base colour generates the `brand-50…900` scale for the customer pages (very light colours are darkened so white text stays readable). Table QR cards are SVG (error-correction H when the logo is on), exported as PNG or printed 4 per A4 page.
 - **Pay first / pay later**: per store (`BEFORE`, `AFTER`, `BOTH`). A pay-later order goes straight to the kitchen and stays open on its table; `settle_orders` pays every bill of a table in one transaction.
 - **P&L**: revenue − COGS (snapshotted at sale) − waste − stock shrinkage − operating expenses = net profit, per month.
 - **CRM**: customers keyed by phone; visits, spend, points and segments (VIP, regulars, new, lapsed) are computed from paid orders.

@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutGrid, ListOrdered, Package, UtensilsCrossed, BarChart3, Settings, LogOut, Armchair, Users, Wallet, Menu as MenuIcon,
-  BellRing, Bell, BellOff, Check, ChevronRight,
-} from "lucide-react";
+  BellRing, Bell, BellOff, Check, ChevronRight, Palette } from "lucide-react";
 import { cn, formatTHB, formatTime } from "@/lib/utils";
 import { signOut } from "@/actions/auth";
 import { ackOrders } from "@/actions/tables";
@@ -23,6 +22,7 @@ const ITEMS: Item[] = [
   { href: "/menu", label: "เมนู & สูตร", icon: UtensilsCrossed, manager: true },
   { href: "/finance", label: "กำไร-ขาดทุน", icon: Wallet, manager: true },
   { href: "/dashboard", label: "แดชบอร์ด", icon: BarChart3, manager: true },
+  { href: "/branding", label: "แบรนด์ & QR", icon: Palette, manager: true },
   { href: "/settings", label: "ตั้งค่า", icon: Settings, manager: true },
 ];
 const PRIMARY = ["/pos", "/tables", "/orders", "/inventory"];

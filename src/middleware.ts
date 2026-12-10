@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const STAFF_PREFIXES = ["/pos", "/orders", "/inventory", "/menu", "/dashboard", "/settings", "/onboarding"];
+const STAFF_PREFIXES = ["/pos", "/tables", "/orders", "/inventory", "/customers", "/menu", "/finance", "/dashboard", "/branding", "/settings", "/onboarding"];
 
 // Cheap gate at the edge: no session cookie → login. The session itself is validated server-side.
 export function middleware(request: NextRequest) {
@@ -15,5 +15,8 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/pos/:path*", "/orders/:path*", "/inventory/:path*", "/menu/:path*", "/dashboard/:path*", "/settings/:path*", "/onboarding"],
+  matcher: [
+    "/pos/:path*", "/tables/:path*", "/orders/:path*", "/inventory/:path*", "/customers/:path*", "/menu/:path*",
+    "/finance/:path*", "/dashboard/:path*", "/branding/:path*", "/settings/:path*", "/onboarding",
+  ],
 };
