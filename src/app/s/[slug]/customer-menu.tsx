@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Banknote, ChevronRight, Clock, MapPin, Minus, Plus, QrCode, Receipt, Search, ShoppingBag, X } from "lucide-react";
+import { Banknote, Bike, ChevronRight, Clock, MapPin, Store, Minus, Plus, QrCode, Receipt, Search, ShoppingBag, X } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { cn, formatTHB } from "@/lib/utils";
 import type { PublicMenu, PublicProduct } from "@/lib/types";
@@ -14,10 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useBrand } from "@/components/branding/brand-context";
+import { onlineLabel, type OnlineKind } from "@/lib/link-order";
 
 const TABS_H = 56; // sticky category bar height (px)
 
-export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table: string | null }) {
+export default function CustomerMenu({ menu, table, online = false }: { menu: PublicMenu; table: string | null; online?: boolean }) {
   const router = useRouter();
   const brand = useBrand();
   const toast = useToast();
@@ -25,7 +26,18 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
   const [picking, setPicking] = useState<PublicProduct | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const mode = menu.store.qr_payment_mode ?? "BEFORE";
-  const [pay, setPay] = useState<"PROMPTPAY" | "CASH" | "LATER">(mode === "AFTER" ? "LATER" : menu.store.has_promptpay ? "PROMPTPAY" : "CASH");
+  const [kind, setKind] = useState<OnlineKind>("pickup");
+  const [address, setAddress] = useState("");
+  /** online link: PromptPay now, or pay when the food is handed over (a pay-later bill when the store allows it) */
+  const onlinePays: { value: "PROMPTPAY" | "CASH" | "LATER"; label: string; sub: string }[] = [];
+  if (online) {
+    if (menu.store.has_promptpay && mode !== "AFTER")
+      onlinePays.push({ value: "PROMPTPAY", label: "จ่ายเลย · สแกน PromptPay", sub: "แนบสลิปแล้วระบบยืนยันให้ ร้านเริ่มทำทันที" });
+    if (mode !== "BEFORE") onlinePays.push({ value: "LATER", label: kind === "delivery" ? "จ่ายปลายทาง" : "จ่ายตอนรับอาหาร", sub: "ร้านเริ่มทำทันที ชำระตอนรับอาหาร" });
+    else if (kind === "pickup") onlinePays.push({ value: "CASH", label: "จ่ายที่ร้าน", sub: "ร้านจะเริ่มทำเมื่อรับชำระแล้ว" });
+  }
+  const [payPick, setPay] = useState<"PROMPTPAY" | "CASH" | "LATER">(mode === "AFTER" ? "LATER" : menu.store.has_promptpay ? "PROMPTPAY" : "CASH");
+  const pay = online ? (onlinePays.find((o) => o.value === payPick) ?? onlinePays[0])?.value ?? null : payPick;
   const [phone, setPhone] = useState("");
   const [custName, setCustName] = useState("");
   const tables = menu.store.tables ?? [];
@@ -96,13 +108,21 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
       setBusy(false);
       return toast("เบอร์โทรไม่ถูกต้อง", "error");
     }
+    if (online) {
+      const missing = !custName.trim() ? "กรุณาใส่ชื่อ" : !digits ? "กรุณาใส่เบอร์โทร ร้านจะติดต่อกลับเบอร์นี้" : kind === "delivery" && !address.trim() ? "กรุณาใส่ที่อยู่จัดส่ง" : !pay ? "ร้านยังไม่เปิดรับชำระสำหรับแบบนี้" : null;
+      if (missing) {
+        setBusy(false);
+        return toast(missing, "error");
+      }
+    }
+    const fullNote = online && kind === "delivery" ? [`ที่อยู่จัดส่ง: ${address.trim().slice(0, 200)}`, note.trim()].filter(Boolean).join("\n") : note;
     const res = await placeCustomerOrder({
       slug: menu.store.slug,
       items: cart.toItems(),
       payment_method: pay === "LATER" ? null : pay,
       pay_later: pay === "LATER",
-      table_label: tableLabel,
-      note,
+      table_label: online ? onlineLabel(kind, custName) : tableLabel,
+      note: fullNote,
       customer: digits ? { phone: digits, name: custName.trim() } : null,
     });
     if (!res.ok) {
@@ -131,19 +151,24 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-bold leading-tight tracking-tight">{menu.store.name}</h1>
-            <p className="text-sm text-white/80">เลือกเมนู สั่ง และชำระเงินได้จากโต๊ะ</p>
+            <p className="text-sm text-white/80">{online ? "สั่งอาหาร รับที่ร้านหรือให้ส่ง แล้วจ่ายออนไลน์ได้" : "เลือกเมนู สั่ง และชำระเงินได้จากโต๊ะ"}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] font-medium">
-          {table && (
+          {online && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
+              <ShoppingBag className="h-3.5 w-3.5" /> สั่งออนไลน์ · รับที่ร้านหรือให้ส่ง
+            </span>
+          )}
+          {!online && table && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
               <MapPin className="h-3.5 w-3.5" /> {table}
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
+          {!online && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
             {mode === "AFTER" ? <Clock className="h-3.5 w-3.5" /> : menu.store.has_promptpay ? <QrCode className="h-3.5 w-3.5" /> : <Banknote className="h-3.5 w-3.5" />}
             {mode === "AFTER" ? "ทานก่อน จ่ายทีหลัง" : mode === "BOTH" ? "จ่ายก่อนหรือหลังทานก็ได้" : menu.store.has_promptpay ? "PromptPay หรือเงินสด" : "ชำระเงินสดที่เคาน์เตอร์"}
-          </span>
+          </span>}
           {lastOrder && (
             <Link href={`/s/${menu.store.slug}/order/${lastOrder}`} className="ml-auto inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-brand-700">
               <Receipt className="h-3.5 w-3.5" /> ออเดอร์ล่าสุด <ChevronRight className="h-3.5 w-3.5" />
@@ -323,6 +348,20 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
             </ul>
 
             <div className="space-y-3">
+              {online ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <PayOption active={kind === "pickup"} onClick={() => setKind("pickup")} icon={<Store className="h-5 w-5" />} label="รับที่ร้าน" sub="มารับเอง" />
+                  <PayOption active={kind === "delivery"} onClick={() => setKind("delivery")} icon={<Bike className="h-5 w-5" />} label="ให้ร้านส่ง" sub="ใส่ที่อยู่ด้านล่าง" />
+                </div>
+                {kind === "delivery" && (
+                  <div>
+                    <label htmlFor="cust-address" className="mb-1.5 block text-[13px] font-medium text-stone-600">ที่อยู่จัดส่ง</label>
+                    <Textarea id="cust-address" rows={2} maxLength={200} autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="บ้านเลขที่ ซอย จุดสังเกต" />
+                  </div>
+                )}
+              </div>
+              ) : (
               <div>
                 <label htmlFor="table-label" className="mb-1.5 block text-[13px] font-medium text-stone-600">โต๊ะ</label>
                 {table && tables.some((t) => t.toLowerCase() === table.toLowerCase()) ? (
@@ -336,14 +375,15 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
                   <Input id="table-label" value={tableLabel} maxLength={30} onChange={(e) => setTableLabel(e.target.value)} placeholder="เช่น โต๊ะ 4 หรือ คุณเอ" />
                 )}
               </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="cust-phone" className="mb-1.5 block text-[13px] font-medium text-stone-600">เบอร์โทร (สะสมแต้ม)</label>
-                  <Input id="cust-phone" inputMode="tel" autoComplete="tel" value={phone} maxLength={12} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} placeholder="ไม่บังคับ" />
+                  <label htmlFor="cust-phone" className="mb-1.5 block text-[13px] font-medium text-stone-600">{online ? "เบอร์โทร" : "เบอร์โทร (สะสมแต้ม)"}</label>
+                  <Input id="cust-phone" inputMode="tel" autoComplete="tel" value={phone} maxLength={12} onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, ""))} placeholder={online ? "จำเป็น" : "ไม่บังคับ"} />
                 </div>
                 <div>
                   <label htmlFor="cust-name" className="mb-1.5 block text-[13px] font-medium text-stone-600">ชื่อ</label>
-                  <Input id="cust-name" autoComplete="given-name" value={custName} maxLength={60} onChange={(e) => setCustName(e.target.value)} placeholder="ไม่บังคับ" />
+                  <Input id="cust-name" autoComplete="given-name" value={custName} maxLength={60} onChange={(e) => setCustName(e.target.value)} placeholder={online ? "จำเป็น" : "ไม่บังคับ"} />
                 </div>
               </div>
               <div>
@@ -355,13 +395,17 @@ export default function CustomerMenu({ menu, table }: { menu: PublicMenu; table:
             <div>
               <div className="mb-2 text-[13px] font-medium text-stone-600">วิธีชำระเงิน</div>
               <div className="space-y-2">
-                {mode !== "BEFORE" && (
+                {online && onlinePays.map((o) => (
+                  <PayOption key={o.value} active={pay === o.value} onClick={() => setPay(o.value)} icon={o.value === "PROMPTPAY" ? <QrCode className="h-5 w-5" /> : <Banknote className="h-5 w-5" />} label={o.label} sub={o.sub} />
+                ))}
+                {online && onlinePays.length === 0 && <p className="text-sm text-stone-500">ร้านยังไม่เปิดรับชำระสำหรับการส่ง ลองเลือกรับที่ร้าน</p>}
+                {!online && mode !== "BEFORE" && (
                   <PayOption active={pay === "LATER"} onClick={() => setPay("LATER")} icon={<Clock className="h-5 w-5" />} label="ทานก่อน จ่ายทีหลัง" sub="ส่งเข้าครัวทันที เรียกพนักงานเช็คบิลเมื่อทานเสร็จ" />
                 )}
-                {mode !== "AFTER" && menu.store.has_promptpay && (
+                {!online && mode !== "AFTER" && menu.store.has_promptpay && (
                   <PayOption active={pay === "PROMPTPAY"} onClick={() => setPay("PROMPTPAY")} icon={<QrCode className="h-5 w-5" />} label="จ่ายก่อน · สแกน PromptPay" sub="ระบบสร้าง QR ตามยอดให้หลังสั่ง" />
                 )}
-                {mode !== "AFTER" && (
+                {!online && mode !== "AFTER" && (
                   <PayOption active={pay === "CASH"} onClick={() => setPay("CASH")} icon={<Banknote className="h-5 w-5" />} label="จ่ายก่อน · ที่เคาน์เตอร์" sub="เงินสด หรือแจ้งพนักงาน" />
                 )}
               </div>

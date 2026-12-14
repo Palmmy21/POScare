@@ -1,5 +1,6 @@
 "use server";
-import { query, rpc } from "@/lib/db";
+import { one, query, rpc } from "@/lib/db";
+import { receiverMatches, verifyBankSlip } from "@/lib/slip-verify";
 import { requireStore } from "@/lib/auth";
 import { rpcErrorMessage } from "@/lib/utils";
 import type { KitchenRecipeItem, Order, OrderStatus, PaymentMethod, PublicOrder } from "@/lib/types";
@@ -35,6 +36,52 @@ export async function placeCustomerOrder(input: {
       p_table_label: input.table_label ?? null,
       p_customer_note: input.note ?? null,
       p_customer: input.customer?.phone ? input.customer : null,
+    });
+    return { ok: true, data };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Customer uploads a PromptPay slip for their own order (the order id is their secret).
+ * The QR is read in the browser; the bank's record comes from SlipOK / EasySlip. The order is marked paid only when
+ * the bank confirms the transfer, the amount equals the bill, the money went to this store's PromptPay, and the
+ * transfer has not paid anything before. Anything else → the customer shows the slip to staff as before.
+ */
+export async function submitOrderSlip(orderId: string, qrPayload: string): Promise<Result<{ status: string }>> {
+  if (!/^[0-9a-f-]{36}$/i.test(orderId) || typeof qrPayload !== "string" || qrPayload.length < 10 || qrPayload.length > 600) {
+    return { ok: false, error: "อ่าน QR บนสลิปไม่ได้ ลองรูปที่ชัดขึ้น" };
+  }
+  const order = await one<{ total_amount: number; paid: boolean; status: string; promptpay_id: string | null }>(
+    `select o.total_amount::float8, o.paid_at is not null paid, o.status, s.promptpay_id
+       from orders o join stores s on s.id = o.store_id where o.id = $1`,
+    [orderId],
+  );
+  if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  if (order.paid || order.status === "CANCELLED") return { ok: false, error: "ออเดอร์นี้ชำระแล้วหรือถูกยกเลิก" };
+  if (!order.promptpay_id) return { ok: false, error: "ร้านยังไม่ได้ตั้ง PromptPay" };
+
+  const res = await verifyBankSlip(qrPayload.trim());
+  if (res.status === "unavailable") {
+    return { ok: false, error: res.reason === "not_configured" ? "ร้านยังไม่เปิดตรวจสลิปอัตโนมัติ กรุณาแสดงสลิปกับพนักงาน" : "ระบบตรวจสลิปไม่ตอบตอนนี้ กรุณาแสดงสลิปกับพนักงาน" };
+  }
+  if (res.status === "pending") return { ok: false, error: "ธนาคารยังไม่ยืนยันรายการนี้ ลองส่งอีกครั้งในอีกสักครู่" };
+  if (res.status === "not_found") return { ok: false, error: "ธนาคารไม่พบรายการโอนนี้ สลิปอาจไม่ถูกต้อง" };
+
+  const d = res.details;
+  if (receiverMatches(d.receiver_account, order.promptpay_id) !== true) {
+    return { ok: false, error: "บัญชีผู้รับในสลิปไม่ตรงกับ PromptPay ของร้าน กรุณาแสดงสลิปกับพนักงาน" };
+  }
+  try {
+    const data = await rpc<{ status: string }>("pay_order_by_slip", {
+      p_order_id: orderId,
+      p_provider: res.provider,
+      p_trans_ref: d.reference,
+      p_amount: d.amount,
+      p_sender_name: d.sender_name,
+      p_receiver_account: d.receiver_account,
+      p_trans_at: d.datetime_iso,
     });
     return { ok: true, data };
   } catch (e) {

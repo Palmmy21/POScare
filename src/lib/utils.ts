@@ -58,6 +58,10 @@ export function rpcErrorMessage(err: { message?: string } | null | undefined): s
     NOTHING_TO_PAY: "ไม่มีบิลที่ต้องชำระ",
     DUPLICATE_NAME: "ชื่อโต๊ะซ้ำกัน",
     INVALID_INPUT: "ข้อมูลไม่ถูกต้อง",
+    AMOUNT_MISMATCH: "ยอดในสลิปไม่ตรงกับยอดบิล",
+    SLIP_USED: "สลิปนี้ถูกใช้ชำระไปแล้ว",
+    SLIP_TOO_OLD: "สลิปนี้เป็นการโอนก่อนสั่งอาหาร ใช้ไม่ได้",
+    SLIP_INVALID: "อ่านสลิปไม่ได้",
   };
   if (msg.includes("duplicate key") && msg.includes("slug")) return "ลิงก์ร้าน (slug) นี้ถูกใช้แล้ว";
   return map[code?.trim()] ?? msg;

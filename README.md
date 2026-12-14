@@ -19,7 +19,8 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 3. `npm run db:migrate` (applies `db/migrations/*.sql`)
 4. Deploy to Vercel with the same `DATABASE_URL`, then sign up and create the store at `/onboarding`.
 5. Optional: SMS for the sign-up OTP — `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM`, or `SMS_WEBHOOK_URL` (+ `SMS_WEBHOOK_TOKEN`) for any other provider. Without them sign-up runs in **test mode** and shows the code on screen.
-6. Optional: set `ANTHROPIC_API_KEY` on Vercel to turn on **AI receipt OCR** (Inventory → สแกนบิล AI). Without it the rest of the app works and the dialog explains what to set.
+6. Optional: automatic slip check — `SLIPOK_API_KEY` + `SLIPOK_BRANCH_ID`, or `EASYSLIP_API_KEY`. Customers attach their PromptPay slip and the order is marked paid when the bank confirms the transfer. Without them staff confirm PromptPay payments by hand.
+7. Optional: set `ANTHROPIC_API_KEY` on Vercel to turn on **AI receipt OCR** (Inventory → สแกนบิล AI). Without it the rest of the app works and the dialog explains what to set.
 
 ## Where things are
 
@@ -35,6 +36,8 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 | AI receipt OCR (Claude, structured JSON output) | `src/lib/receipt-ocr.ts` |
 | New-order pulse (polled by the staff shell: sound, vibration, notification, red banner) | `src/app/api/staff/pulse`, `src/components/staff/pulse.tsx` |
 | Customer QR menu / order tracking | `src/app/s/[slug]` |
+| Online order link `/s/{slug}?mode=online` (pickup / delivery, name + phone required), share card in Settings | `src/lib/link-order.ts`, `src/app/s/[slug]/customer-menu.tsx`, `src/app/(staff)/settings` |
+| Automatic slip check (SlipOK / EasySlip), one transfer pays once (`payment_slips`, `pay_order_by_slip`) | `src/lib/slip-verify.ts`, `src/components/slip-upload.tsx`, `db/migrations/007_link_order_slips.sql` |
 | POS, tables, queue, inventory, customers, menu & BOM, P&L, dashboard, settings | `src/app/(staff)/*` |
 | Server actions (all DB writes, scoped to the session's store) | `src/actions/*` |
 | Forecasting (day-of-week moving average, days of cover) | `src/lib/forecast.ts` |
@@ -50,6 +53,9 @@ Without `DATABASE_URL` the app uses an embedded **PGlite** Postgres in `./.pglit
 - **Pay first / pay later**: per store (`BEFORE`, `AFTER`, `BOTH`). A pay-later order goes straight to the kitchen and stays open on its table; `settle_orders` pays every bill of a table in one transaction.
 - **P&L**: revenue − COGS (snapshotted at sale) − waste − stock shrinkage − operating expenses = net profit, per month.
 - **CRM**: customers keyed by phone; visits, spend, points and segments (VIP, regulars, new, lapsed) are computed from paid orders.
+
+- **Online order link**: `?mode=online` hides the table picker and asks for pickup or delivery (address goes in the order note), name and phone. The order's table column reads "รับที่ร้าน · name" / "ส่ง · name". Payment: PromptPay now, or pay on pickup / delivery (a pay-later bill) when the store's payment mode allows it.
+- **Slip check**: the slip's QR is read in the customer's browser (jsQR); only its text is sent. The server asks SlipOK / EasySlip for the bank's record and pays the order only when the amount equals the bill, the receiver matches the store's PromptPay ID (masked digits), the transfer is not older than the order, and the reference has never paid before. Anything else → staff confirm by hand as before.
 
 - **Sizes**: a menu item can have sizes (S/M/L, 16oz/22oz …). Each size has its own price and its own recipe, so stock deduction, cost and margin are exact per size. The menu editor shows cost, profit and margin per size and a side-by-side size comparison; sales reports list each size separately.
 

@@ -9,6 +9,8 @@ import { cn, formatTHB, formatTime } from "@/lib/utils";
 import type { PublicOrder } from "@/lib/types";
 import { PromptPayQR } from "@/components/promptpay-qr";
 import { Card } from "@/components/ui/card";
+import { SlipUpload } from "@/components/slip-upload";
+import { onlineKind } from "@/lib/link-order";
 
 const STEPS = [
   { key: "PENDING", label: "รอตรวจสอบยอด", icon: Clock },
@@ -22,7 +24,7 @@ function stepIndex(s: PublicOrder["status"]) {
   return 2; // READY / COMPLETED
 }
 
-export default function OrderTracker({ initial }: { initial: PublicOrder }) {
+export default function OrderTracker({ initial, slipAuto }: { initial: PublicOrder; slipAuto: boolean }) {
   const [order, setOrder] = useState(initial);
   const prev = useRef(initial.status);
   const finished = order.status === "COMPLETED" || order.status === "CANCELLED";
@@ -41,6 +43,10 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
   const brand = useBrand();
   const idx = stepIndex(order.status);
   const cancelled = order.status === "CANCELLED";
+  const online = onlineKind(order.table_label);
+  const refresh = () => getPublicOrder(order.id).then((next) => next && setOrder(next));
+  // an online pay-later order can still be paid now by PromptPay
+  const canPayOnlineNow = !!online && !order.paid && !cancelled && order.status !== "PENDING" && !!order.store.promptpay_id;
 
   return (
     <div className="mx-auto min-h-dvh max-w-md p-4 pb-10">
@@ -88,16 +94,26 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
             })}
           </div>
         )}
-        {order.status === "READY" && <div className="mt-5 text-xl font-bold text-emerald-700">อาหารพร้อมแล้ว รับที่เคาน์เตอร์ได้เลย</div>}
+        {order.status === "READY" && (
+          <div className="mt-5 text-xl font-bold text-emerald-700">
+            {online === "delivery" ? "อาหารพร้อมแล้ว ร้านกำลังจัดส่ง" : online === "pickup" ? "อาหารพร้อมแล้ว มารับที่ร้านได้เลย" : "อาหารพร้อมแล้ว รับที่เคาน์เตอร์ได้เลย"}
+          </div>
+        )}
       </Card>
 
       {!order.paid && order.status !== "PENDING" && order.status !== "CANCELLED" && (
         <Card className="mt-4 flex items-center gap-3 border-amber-200 bg-amber-50 p-4">
           <Receipt className="h-6 w-6 shrink-0 text-amber-700" />
           <div className="text-sm text-amber-950">
-            <div className="font-semibold">ทานก่อน จ่ายทีหลัง · ยอด {formatTHB(order.total_amount)}</div>
-            ทานเสร็จแล้วเรียกพนักงานเช็คบิลได้เลย
+            <div className="font-semibold">{online ? "จ่ายตอนรับอาหาร" : "ทานก่อน จ่ายทีหลัง"} · ยอด {formatTHB(order.total_amount)}</div>
+            {online ? (canPayOnlineNow ? "หรือสแกนจ่ายด้านล่างตอนนี้เลยก็ได้" : "ชำระกับร้านตอนรับอาหาร") : "ทานเสร็จแล้วเรียกพนักงานเช็คบิลได้เลย"}
           </div>
+        </Card>
+      )}
+      {canPayOnlineNow && (
+        <Card className="mt-4 p-5">
+          <PromptPayQR promptpayId={order.store.promptpay_id!} amount={Number(order.total_amount)} />
+          {slipAuto && <SlipUpload orderId={order.id} onPaid={refresh} />}
         </Card>
       )}
       {order.paid && order.status !== "CANCELLED" && order.status !== "PENDING" && (
@@ -110,9 +126,13 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
         <Card className="mt-4 p-5">
           {order.payment_method === "PROMPTPAY" && order.store.promptpay_id ? (
             <>
-              <div className="mb-3 text-center font-semibold">สแกนจ่ายแล้วแสดงสลิปให้พนักงาน</div>
+              <div className="mb-3 text-center font-semibold">{slipAuto ? "สแกนจ่าย แล้วแนบสลิปด้านล่าง" : "สแกนจ่ายแล้วแสดงสลิปให้พนักงาน"}</div>
               <PromptPayQR promptpayId={order.store.promptpay_id} amount={Number(order.total_amount)} />
-              <p className="mt-3 text-center text-sm text-stone-500">พนักงานจะตรวจสอบยอดแล้วส่งเข้าครัวทันที</p>
+              {slipAuto ? (
+                <SlipUpload orderId={order.id} onPaid={refresh} />
+              ) : (
+                <p className="mt-3 text-center text-sm text-stone-500">พนักงานจะตรวจสอบยอดแล้วส่งเข้าครัวทันที</p>
+              )}
             </>
           ) : (
             <div className="text-center">
@@ -148,7 +168,7 @@ export default function OrderTracker({ initial }: { initial: PublicOrder }) {
       </Card>
 
       <div className="mt-6 text-center">
-        <Link href={`/s/${order.store.slug}${order.table_label ? `?t=${encodeURIComponent(order.table_label)}` : ""}`} className="font-medium text-brand-700 hover:underline">
+        <Link href={`/s/${order.store.slug}${online ? "?mode=online" : order.table_label ? `?t=${encodeURIComponent(order.table_label)}` : ""}`} className="font-medium text-brand-700 hover:underline">
           <ArrowLeft className="mr-1 inline h-4 w-4" /> สั่งเพิ่ม
         </Link>
       </div>

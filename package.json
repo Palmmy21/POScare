@@ -8,13 +8,14 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs && node scripts/test-tables.mjs"
+    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs && node scripts/test-tables.mjs && node scripts/test-slips.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",
     "@electric-sql/pglite": "^0.6.3",
     "@neondatabase/serverless": "^1.2.2",
     "clsx": "^2.1.1",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.89.0",
     "next": "15.5.29",
     "promptpay-qr": "^0.5.0",

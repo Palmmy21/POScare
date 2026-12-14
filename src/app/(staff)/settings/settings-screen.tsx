@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Copy, KeyRound, Database, Armchair, Palette } from "lucide-react";
+import { Copy, KeyRound, Database, Armchair, Palette, Share2, ShieldCheck } from "lucide-react";
+import { onlineOrderUrl } from "@/lib/link-order";
 import { generateApiKey, updateStore } from "@/actions/settings";
 import { bangkokToday } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -12,13 +13,14 @@ import { Field, Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
 export default function SettingsScreen({
-  store, baseUrl, isOwner, localDb, tableNames,
+  store, baseUrl, isOwner, localDb, tableNames, slipAuto,
 }: {
   store: { name: string; slug: string; promptpay_id: string; order_prefix: string; qr_payment_mode: QrPaymentMode; hasApiKey: boolean };
   tableNames: string[];
   baseUrl: string;
   isOwner: boolean;
   localDb: boolean;
+  slipAuto: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -26,6 +28,19 @@ export default function SettingsScreen({
   const [apiKey, setApiKey] = useState<string | null>(null);
   const menuUrl = `${baseUrl}/s/${store.slug}`;
   const copy = (s: string) => navigator.clipboard.writeText(s).then(() => toast("คัดลอกแล้ว"));
+  const onlineUrl = onlineOrderUrl(menuUrl);
+  const shareText = `สั่งอาหารร้าน ${store.name} ออนไลน์ รับที่ร้านหรือให้ส่ง: ${onlineUrl}`;
+  async function share() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: store.name, text: `สั่งอาหารร้าน ${store.name} ออนไลน์`, url: onlineUrl });
+        return;
+      } catch {
+        /* closed by the user, or not allowed: fall through to copy */
+      }
+    }
+    copy(shareText);
+  }
 
   return (
     <div className="space-y-4 p-4 md:p-6">
@@ -80,6 +95,25 @@ export default function SettingsScreen({
               <Button variant="outline" size="icon" onClick={() => copy(menuUrl)} aria-label="คัดลอก"><Copy className="h-4 w-4" /></Button>
             </div>
             <a href={menuUrl} target="_blank" className="inline-block text-sm text-brand-700 underline">เปิดหน้าลูกค้า ↗</a>
+            <div className="space-y-2 rounded-xl bg-stone-50 p-3 ring-1 ring-stone-200">
+              <div className="text-sm font-semibold">ลิงก์สั่งออนไลน์ (รับที่ร้าน / ให้ส่ง)</div>
+              <p className="text-[13px] text-stone-600">ส่งลิงก์นี้ทาง LINE, Facebook หรือโพสต์ไว้ ใครมีลิงก์ก็สั่งได้ ไม่ต้องอยู่ที่โต๊ะ ลูกค้าต้องใส่ชื่อและเบอร์โทร</p>
+              <div className="flex gap-2">
+                <Input readOnly value={onlineUrl} />
+                <Button variant="outline" size="icon" onClick={() => copy(onlineUrl)} aria-label="คัดลอกลิงก์สั่งออนไลน์"><Copy className="h-4 w-4" /></Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={share}><Share2 className="h-4 w-4" /> แชร์ลิงก์</Button>
+                <a href={`https://line.me/R/share?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-xl bg-[#06C755] px-3 text-sm font-semibold text-white">ส่งทาง LINE</a>
+                <a href={onlineUrl} target="_blank" className="inline-flex h-9 items-center text-sm text-brand-700 underline">ลองเปิดดู ↗</a>
+              </div>
+              <div className="flex items-start gap-2 text-[13px] text-stone-600">
+                <ShieldCheck className={slipAuto ? "mt-0.5 h-4 w-4 shrink-0 text-emerald-600" : "mt-0.5 h-4 w-4 shrink-0 text-stone-400"} />
+                {slipAuto
+                  ? "ตรวจสลิปอัตโนมัติเปิดอยู่: ลูกค้าแนบสลิป PromptPay แล้วระบบเช็กกับธนาคาร ยอดตรงก็ยืนยันการจ่ายให้เอง"
+                  : "ตรวจสลิปอัตโนมัติยังไม่เปิด: ตอนนี้พนักงานต้องกดยืนยันการจ่ายเอง (ตั้งค่า SlipOK หรือ EasySlip เพื่อเปิด)"}
+              </div>
+            </div>
             <Link href="/tables" className="flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-sm text-stone-700 ring-1 ring-stone-200">
               <Armchair className="h-4 w-4 text-brand-600" /> ชื่อโต๊ะดึงจากผังโต๊ะ ({tableNames.length} โต๊ะ) — แก้ไขผังได้ที่หน้า “ผังโต๊ะ”
             </Link>

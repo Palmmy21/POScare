@@ -6,7 +6,7 @@ import CustomerMenu from "./customer-menu";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string; mode?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const menu = await rpc<PublicMenu | null>("get_public_menu", { p_slug: (await params).slug });
@@ -15,10 +15,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function StoreMenuPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const { t } = await searchParams;
+  const { t, mode } = await searchParams;
+  const online = mode === "online";
   const menu = await rpc<PublicMenu | null>("get_public_menu", { p_slug: slug });
   if (!menu) notFound();
-  return <CustomerMenu menu={menu} table={await resolveTable(slug, t)} />;
+  return <CustomerMenu menu={menu} table={online ? null : await resolveTable(slug, t)} online={online} />;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
