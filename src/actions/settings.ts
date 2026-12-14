@@ -12,8 +12,10 @@ export async function updateStore(input: { name: string; promptpay_id: string; o
   if (role !== "owner" && role !== "manager") return { error: "ไม่มีสิทธิ์" };
   const mode = ["BEFORE", "AFTER", "BOTH"].includes(input.qr_payment_mode ?? "") ? input.qr_payment_mode : store.qr_payment_mode;
   try {
+    // where the money goes is the owner's call: a manager's save keeps the current PromptPay ID
+    const promptpay = role === "owner" ? input.promptpay_id : store.promptpay_id ?? "";
     await query("update stores set name = $1, promptpay_id = nullif(trim($2), ''), order_prefix = upper($3), qr_payment_mode = $5 where id = $4", [
-      input.name.trim(), input.promptpay_id, input.order_prefix || "CC", store.id, mode,
+      input.name.trim(), promptpay, input.order_prefix || "CC", store.id, mode,
     ]);
     revalidatePath("/", "layout");
     return {};

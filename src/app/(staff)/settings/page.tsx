@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { canManage, requireStore } from "@/lib/auth";
 import { isLocalDb, query } from "@/lib/db";
 import { slipProvider } from "@/lib/slip-verify";
+import { listStaff } from "@/actions/staff";
 import SettingsScreen from "./settings-screen";
 
 export const metadata = { title: "ตั้งค่า" };
@@ -21,6 +22,7 @@ export default async function SettingsPage() {
       isOwner={role === "owner"}
       localDb={isLocalDb()}
       slipAuto={!!slipProvider()}
+      staff={await listStaff()}
     />
   );
 }

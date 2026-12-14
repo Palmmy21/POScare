@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs && node scripts/test-tables.mjs && node scripts/test-slips.mjs"
+    "db:test": "node scripts/test-sql.mjs && node scripts/test-sizes.mjs && node scripts/test-tables.mjs && node scripts/test-slips.mjs && node scripts/test-hardening.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

@@ -1,6 +1,7 @@
 "use server";
 import { one, query, rpc } from "@/lib/db";
 import { receiverMatches, verifyBankSlip } from "@/lib/slip-verify";
+import { headers } from "next/headers";
 import { requireStore } from "@/lib/auth";
 import { rpcErrorMessage } from "@/lib/utils";
 import type { KitchenRecipeItem, Order, OrderStatus, PaymentMethod, PublicOrder } from "@/lib/types";
@@ -28,6 +29,10 @@ export async function placeCustomerOrder(input: {
   customer?: { name?: string; phone?: string } | null;
 }): Promise<Result<{ id: string; order_number: string; total_amount: number }>> {
   try {
+    // throttle per network address / phone / store, and release stock held by unpaid orders older than 60 minutes
+    const h = await headers();
+    const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
+    await rpc("check_public_order", { p_store_slug: input.slug, p_ip: ip, p_phone: input.customer?.phone ?? null });
     const data = await rpc<{ id: string; order_number: string; total_amount: number }>("create_order", {
       p_store_slug: input.slug,
       p_items: input.items,
@@ -174,6 +179,7 @@ const ORDER_COLS = `o.id, o.store_id, o.order_number, o.business_date::text, o.s
 /** Unified queue: everything still open + today's finished/cancelled bills. Polled by the queue screen. */
 export async function fetchQueue(): Promise<{ active: Order[]; done: Order[] }> {
   const { store } = await requireStore();
+  await rpc("expire_stale_orders", { p_store_id: store.id });
   const [active, done] = await Promise.all([
     query<Order>(
       `select ${ORDER_COLS} from orders o

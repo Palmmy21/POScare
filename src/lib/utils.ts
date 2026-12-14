@@ -62,7 +62,13 @@ export function rpcErrorMessage(err: { message?: string } | null | undefined): s
     SLIP_USED: "สลิปนี้ถูกใช้ชำระไปแล้ว",
     SLIP_TOO_OLD: "สลิปนี้เป็นการโอนก่อนสั่งอาหาร ใช้ไม่ได้",
     SLIP_INVALID: "อ่านสลิปไม่ได้",
+    ORDER_EXPIRED: "ออเดอร์นี้หมดเวลาชำระและถูกยกเลิกแล้ว กรุณาติดต่อร้านพร้อมสลิป",
+    TOO_MANY_ORDERS: "สั่งถี่เกินไป กรุณารอสักครู่แล้วลองใหม่",
+    PHONE_HAS_UNPAID: "เบอร์นี้มีออเดอร์ที่ยังไม่ชำระอยู่ 3 รายการแล้ว กรุณาชำระก่อนสั่งเพิ่ม",
+    STORE_BUSY: "ร้านมีออเดอร์รอรับจำนวนมาก กรุณาลองใหม่อีกสักครู่",
+    MANAGER_ONLY: "ยกเลิกบิลที่ชำระแล้วได้เฉพาะผู้จัดการหรือเจ้าของร้าน",
   };
+  if (msg.includes("_nonneg")) return "ราคาหลังรวมตัวเลือกติดลบ กรุณาตรวจราคาตัวเลือกเมนู";
   if (msg.includes("duplicate key") && msg.includes("slug")) return "ลิงก์ร้าน (slug) นี้ถูกใช้แล้ว";
   return map[code?.trim()] ?? msg;
 }

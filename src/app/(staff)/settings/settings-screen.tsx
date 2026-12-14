@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Copy, KeyRound, Database, Armchair, Palette, Share2, ShieldCheck } from "lucide-react";
 import { onlineOrderUrl } from "@/lib/link-order";
+import type { StaffMember } from "@/actions/staff";
+import { StaffCard } from "./staff-card";
 import { generateApiKey, updateStore } from "@/actions/settings";
 import { bangkokToday } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -13,7 +15,7 @@ import { Field, Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 
 export default function SettingsScreen({
-  store, baseUrl, isOwner, localDb, tableNames, slipAuto,
+  store, baseUrl, isOwner, localDb, tableNames, slipAuto, staff,
 }: {
   store: { name: string; slug: string; promptpay_id: string; order_prefix: string; qr_payment_mode: QrPaymentMode; hasApiKey: boolean };
   tableNames: string[];
@@ -21,6 +23,7 @@ export default function SettingsScreen({
   isOwner: boolean;
   localDb: boolean;
   slipAuto: boolean;
+  staff: StaffMember[];
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -62,7 +65,7 @@ export default function SettingsScreen({
           <CardContent className="space-y-4">
             <Field label="ชื่อร้าน"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="PromptPay ID" hint="เบอร์มือถือ / เลขบัตรประชาชน / เลขผู้เสียภาษี — ใช้สร้าง QR ล็อกยอดตามบิล">
-              <Input inputMode="numeric" value={form.promptpay_id} onChange={(e) => setForm({ ...form, promptpay_id: e.target.value })} />
+              <Input inputMode="numeric" value={form.promptpay_id} disabled={!isOwner} onChange={(e) => setForm({ ...form, promptpay_id: e.target.value })} />
             </Field>
             <Field label="ลูกค้าสั่งผ่าน QR: การชำระเงิน" hint={form.qr_payment_mode === "BEFORE" ? "ต้องจ่าย/ยืนยันยอดก่อน ครัวถึงจะเริ่มทำ" : form.qr_payment_mode === "AFTER" ? "ส่งเข้าครัวทันที เก็บเงินที่โต๊ะหลังทานเสร็จ" : "ลูกค้าเลือกเองตอนสั่ง"}>
               <Segmented
@@ -156,6 +159,8 @@ export default function SettingsScreen({
             </pre>
           </CardContent>
         </Card>
+
+        <StaffCard staff={staff} isOwner={isOwner} loginUrl={`${baseUrl}/login`} />
 
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>ติดตั้งเป็นแอปบน iPad / แท็บเล็ต</CardTitle></CardHeader>

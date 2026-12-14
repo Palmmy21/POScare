@@ -7,10 +7,13 @@ import "server-only";
  *    receives POST {"to":"+66812345678","phone":"0812345678","message":"..."}.
  *  - Neither set → test mode: the code is shown on screen instead of being sent.
  */
-export function smsMode(): "twilio" | "webhook" | "test" {
+export function smsMode(): "twilio" | "webhook" | "test" | "off" {
   if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM) return "twilio";
   if (process.env.SMS_WEBHOOK_URL) return "webhook";
-  return "test";
+  // Showing the code on screen lets anyone register any number, so it only happens on the local demo database,
+  // or where the owner turns it on on purpose (OTP_TEST_MODE=1, e.g. for a private preview).
+  if (!process.env.DATABASE_URL || process.env.OTP_TEST_MODE === "1") return "test";
+  return "off";
 }
 
 const e164 = (thaiPhone: string) => "+66" + thaiPhone.slice(1);

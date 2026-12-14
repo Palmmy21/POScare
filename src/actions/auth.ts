@@ -25,11 +25,25 @@ const otpHash = (phone: string, code: string) => sha256(`otp:${phone}:${code}`);
 export async function signIn(identifier: string, password: string): Promise<{ error?: string }> {
   const id = identifier.trim().toLowerCase();
   const byPhone = !id.includes("@");
+  // brute-force limit: 8 wrong passwords per account, or 30 per network address, in 15 minutes
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
+  const key = byPhone ? cleanPhone(id) : id;
+  const fails = await one<{ by_id: number; by_ip: number }>(
+    `select count(*) filter (where identifier = $1)::int by_id, count(*) filter (where ip = $2)::int by_ip
+       from login_attempts where (identifier = $1 or ip = $2) and not ok and created_at > now() - interval '15 minutes'`,
+    [key, ip],
+  );
+  if ((fails?.by_id ?? 0) >= 8 || (fails?.by_ip ?? 0) >= 30) return { error: "ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่" };
   const user = await one<{ id: string; password_hash: string }>(
     byPhone ? "select id, password_hash from users where phone = $1" : "select id, password_hash from users where email = $1",
     [byPhone ? cleanPhone(id) : id],
   );
-  if (!user || !verifyPassword(password, user.password_hash)) return { error: byPhone ? "เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง" : "อีเมลหรือรหัสผ่านไม่ถูกต้อง" };
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    await query("insert into login_attempts (identifier, ip, ok) values ($1, $2, false)", [key, ip]);
+    return { error: byPhone ? "เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง" : "อีเมลหรือรหัสผ่านไม่ถูกต้อง" };
+  }
+  await query("delete from login_attempts where identifier = $1 or created_at < now() - interval '1 day'", [key]);
   await createSession(user.id);
   return {};
 }
@@ -38,6 +52,7 @@ export async function signIn(identifier: string, password: string): Promise<{ er
 export async function sendSignupOtp(rawPhone: string): Promise<{ error?: string; cooldown?: number; testCode?: string }> {
   const phone = cleanPhone(rawPhone);
   if (!isThaiMobile(phone)) return { error: "กรุณากรอกเบอร์มือถือ 10 หลัก (ขึ้นต้น 06 / 08 / 09)" };
+  if (smsMode() === "off") return { error: "ระบบส่ง SMS ยังไม่ได้ตั้งค่า จึงยังสมัครสมาชิกไม่ได้ กรุณาติดต่อผู้ดูแลระบบ" };
   if (await one("select 1 from users where phone = $1", [phone])) return { error: "เบอร์นี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบ" };
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";

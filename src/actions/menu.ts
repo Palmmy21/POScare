@@ -139,28 +139,20 @@ export interface ModifierGroupInput {
 
 export async function saveModifierGroup(input: ModifierGroupInput): Promise<Result> {
   try {
-    const { store } = await manager();
+    const { store, userId } = await manager();
     if (input.max_select < Math.max(1, input.min_select)) return { ok: false, error: "จำนวนเลือกสูงสุดต้องไม่น้อยกว่าขั้นต่ำ" };
-    let gid = input.id;
-    if (gid) {
-      await query("update modifier_groups set name=$1, min_select=$2, max_select=$3 where id=$4 and store_id=$5", [input.name, input.min_select, input.max_select, gid, store.id]);
-    } else {
-      gid = (await one<{ id: string }>("insert into modifier_groups (store_id, name, min_select, max_select) values ($1,$2,$3,$4) returning id", [store.id, input.name, input.min_select, input.max_select]))!.id;
-    }
-    const keep = input.modifiers.filter((m) => m.id).map((m) => m.id);
-    await query("delete from modifiers where group_id = $1 and store_id = $2 and not (id = any($3::uuid[]))", [gid, store.id, keep]);
-    for (const [i, m] of input.modifiers.entries()) {
-      let mid = m.id;
-      if (mid) await query("update modifiers set name=$1, price_delta=$2, is_available=$3, sort_order=$4 where id=$5 and store_id=$6", [m.name, m.price_delta, m.is_available, i, mid, store.id]);
-      else mid = (await one<{ id: string }>("insert into modifiers (store_id, group_id, name, price_delta, is_available, sort_order) values ($1,$2,$3,$4,$5,$6) returning id", [store.id, gid, m.name, m.price_delta, m.is_available, i]))!.id;
-      await query(
-        "delete from modifier_recipes where modifier_id = $1 and store_id = $2", [mid, store.id]);
-      await query(
-        `insert into modifier_recipes (store_id, modifier_id, ingredient_id, quantity_used)
-         select $2, $1, (x->>'ingredient_id')::uuid, (x->>'quantity_used')::numeric from jsonb_array_elements($3::jsonb) x`,
-        [mid, store.id, JSON.stringify(m.recipe.filter((r) => r.ingredient_id && r.quantity_used > 0))],
-      );
-    }
+    // one SQL call: checks the group and every option belong to this store, and saves all or nothing
+    await rpc("save_modifier_group", {
+      p_user_id: userId,
+      p_store_id: store.id,
+      p_data: {
+        id: input.id ?? null,
+        name: input.name,
+        min_select: input.min_select,
+        max_select: input.max_select,
+        modifiers: input.modifiers.map((m) => ({ ...m, recipe: m.recipe.filter((r) => r.ingredient_id && r.quantity_used > 0) })),
+      },
+    });
     return done(null);
   } catch (e) {
     return fail(e);
